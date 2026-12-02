@@ -1,5 +1,9 @@
 # Urban Genetics Atlas — Live Release Log
 
+## 3 December 2026 · Adaptive workspace and Connected entities
+
+Investigations can be minimised, restored and expanded for reading. Back follows Place, Building, Lot and Market source reports in the current browser tab. Compact layouts give the map, controls and report independent space. Market source reports distinguish released Building links, source-point Places, footprint intersections and catalogue candidates.
+
 ## 24 November 2026 · Mobility report graphics
 
 The executive Mobility sheet pairs radial diagrams for transport references and first road-class access with network reach and the Mobility profile. The cover map draws roads above the 60% Signature overlay.

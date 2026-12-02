@@ -118,7 +118,7 @@
    else map.fitBounds([[Math.min(...xs),Math.min(...ys)],[Math.max(...xs),Math.max(...ys)]],{padding:70,maxZoom:15,duration:500});
    const section=control?.closest('details');if(section)section.open=true;
    // Explicit map action reveals the map; opening a catalogue alone never enables a layer.
-   root.UGA_V2_REPORT_HOST?.close();return true;
+   root.UGA_V2_REPORT_HOST?.minimise();return true;
   }catch(e){mapMessage('Map navigation unavailable: '+e.message);return false;}
  }
 
@@ -140,6 +140,16 @@
   return '<div class="ug-market-view" data-ug-market-report="'+VERSION+'"><p class="ug-market-scope">Selected '+esc(model?.entityType||'place')+' · the sections below retain their own geography.</p>'+entityEvidence(model)+(root.UGA_MARKET_ANALYSIS?.hexReport(record,model)||'')+(d?'<div class="ug-market-context-grid">'+district(d,g)+wider(d,g)+'</div>':'<p class="ug-market-empty">The saved Macro/Meso product is unavailable or its source binding differs. Entity evidence remains separately inspectable.</p>')+(d&&root.UGA_HKHA_SECONDARY_VIEW?root.UGA_HKHA_SECONDARY_VIEW.render(g):'')+'<p class="ug-market-scope">Public &amp; subsidised housing: <button type="button" data-ph-open-browser>Browse housing records</button></p>'+mapButtons('ph','public / subsidised locations')+''+source+(legacy?'<details class="ug-market-legacy"><summary>Contextual screens and retained class tables · '+esc(date(d?.legacy_browser_period))+'</summary><p class="ug-market-meta">Browser snapshot '+esc(d?.legacy_browser_snapshot||'unavailable')+'. When the current analysis bridge is installed, Momentum, Pulse and Exposure use its separately labelled market period. Class tables retain the original browser observation dates; they are not refreshed by recalculating scores.</p>'+legacy+'</details>':'')+'</div>';
  }
  function installBridge(){const old=root.UGA_MARKET_REPORT;if(!old||old.marketReportViewVersion===VERSION)return;legacyBridge=old;root.UGA_MARKET_REPORT=Object.freeze({...old,marketReportViewVersion:VERSION,reportHtml(record){let previous='';try{previous=old.reportHtml(record);}catch{}return render(record,activeModel,previous);}});}
+ function refreshEvidence(article,model){
+  const current=article.querySelector('[data-ug-market-report]');
+  if(!current)return;
+  const open=new Set(Array.from(current.querySelectorAll('details[open]'),d=>d.querySelector('summary')?.textContent));
+  const template=article.ownerDocument.createElement('template');
+  template.innerHTML=render(model.record,model,legacyBridge?.reportHtml(model.record)||'');
+  const next=template.content.firstElementChild;
+  for(const d of next.querySelectorAll('details')) if(open.has(d.querySelector('summary')?.textContent)) d.open=true;
+  current.replaceWith(next);
+ }
  function install(api=root.UGA_V2_REPORT){if(!local()||!api||api.marketReportViewVersion===VERSION)return api;const wrapped=Object.freeze({...api,marketReportViewVersion:VERSION,renderReportHtml(model){const before=activeModel;activeModel=model;try{installBridge();let value=api.renderReportHtml(model);if(!value.includes('data-ug-market-report=')){const block='<div class="v2-sheet-section-title"><div><span>MARKET</span><h2>Prices, activity and place context</h2></div></div><section class="v2-sheet-card v2-sheet-card--market"><h3>Market context</h3>'+render(model.record,model)+'</section>';const at=value.indexOf('<footer class="v2-sheet-footer">');if(at>=0)value=value.slice(0,at)+block+value.slice(at);}return value.replace('<span>MARKET · LENSES &amp; EVIDENCE</span><h2>Market movement, activity and place context</h2>','<span>MARKET</span><h2>Prices, activity and place context</h2>');}finally{activeModel=before;}}});root.UGA_V2_REPORT=wrapped;return wrapped;}
  function suppressNativeBuilding(id){return !!activeModel&&activeModel.entityType==='building'&&String(activeModel.focus?.id)===String(id);}
  function focusMarket(expectedId){
@@ -149,7 +159,7 @@
   let timer;const observer=new root.MutationObserver(()=>{if(choose()){observer.disconnect();root.clearTimeout?.(timer);}});observer.observe(host,{childList:true,subtree:true});timer=root.setTimeout(()=>observer.disconnect(),2500);return true;
  }
  function boot(){if(booted||!local()||!root.document)return;booted=true;installBridge();root.document.getElementById('placeReportBody')?.addEventListener('click',event=>{const mapButton=event.target.closest?.('[data-ug-market-map]');if(mapButton){event.preventDefault();showOnMap(mapButton.dataset.ugMarketMap,mapButton.dataset.mapId||'');return;}if(event.target.closest?.('[data-ug-market-browse]')){event.preventDefault();root.UGA_NEW_DEVELOPMENTS?.openCatalogue();}});}
- root.UGA_MARKET_REPORT_VIEW=Object.freeze({version:VERSION,context,geography,render,entityEvidence,install,suppressNativeBuilding,focusMarket,chart,safeLink,boot,median,relative,peerCard,privatePeers,buildingPeers,housingPeers,developmentPeers,districtPeers,macroPeers,mapButtons,showOnMap});
+ root.UGA_MARKET_REPORT_VIEW=Object.freeze({version:VERSION,context,geography,render,entityEvidence,install,suppressNativeBuilding,focusMarket,refreshEvidence,chart,safeLink,boot,median,relative,peerCard,privatePeers,buildingPeers,housingPeers,developmentPeers,districtPeers,macroPeers,mapButtons,showOnMap});
  if(local())install();
  if(root.document){if(root.document.readyState==='loading')root.document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();}
 })(globalThis);

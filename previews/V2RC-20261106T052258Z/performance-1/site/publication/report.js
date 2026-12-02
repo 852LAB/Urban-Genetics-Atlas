@@ -95,7 +95,7 @@
     } finally { watch.disconnect(); }
   }
 
-  const menus = 'nav,script,style,[role=tablist],.ug-pr-print-choice,.ugsp-action,.unet-actions,.unet-path-controls';
+  const menus = '[data-workspace-connections],nav,script,style,[role=tablist],.ug-pr-print-choice,.ugsp-action,.unet-actions,.unet-path-controls';
   function selectedLabel(select) {
     const label = select.closest('label');
     const name = label ? clean([...label.childNodes].filter(x=>x.nodeType===3).map(x=>x.textContent).join(' ')) : select.getAttribute('aria-label');

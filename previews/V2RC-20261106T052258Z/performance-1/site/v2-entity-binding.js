@@ -55,10 +55,12 @@
             primaryHexId=String(relation?.primaryHexId||'')||null;
             [record,climate]=await context(primaryHexId);
         }
+        const sameOrigin=active.type===selection.initialFocus?.type && active.id===selection.initialFocus.id;
+        const original=sameOrigin ? selection.entities : null;
         const entities={
-            buildings:mergeRows(relation?.buildings,selection.entities?.buildings),
-            lots:mergeRows(relation?.lots,selection.entities?.lots),
-            hexes:mergeRows(relation?.hexes,selection.entities?.hexes)
+            buildings:mergeRows(relation?.buildings,original?.buildings),
+            lots:mergeRows(relation?.lots,original?.lots),
+            hexes:mergeRows(relation?.hexes,original?.hexes)
         };
         return Object.freeze({
             ...selection,
@@ -66,6 +68,7 @@
             primaryHexId,
             hexId:primaryHexId,
             record,
+            place:sameOrigin ? selection.place : {},
             climateRecord:climate,
             climateState:!primaryHexId?'not_connected':climate?'loaded':'no_context',
             activeEntity:relation?.entity||null,

@@ -564,7 +564,7 @@ function renderCard(card,state){const m=focus(state)||{};card.innerHTML='<h2>Mob
  }
  return;
 }const sample=model(D,state,S.band);if(sample.state==='ENTITY_ACCESS_UNASSESSED'){card.innerHTML+='<p class="ugmp-empty">Access from this '+esc(sample.type==='lot'?'Lot':'Building')+' is not yet linked to its entrances or approach positions. Area samples are separate context.</p>'+(sample.contextHex?'<button type="button" data-ugmp-context>Explore samples in the related cell</button>':'');card.querySelector('[data-ugmp-context]')?.addEventListener('click',()=>open({hex:String(sample.contextHex),follow:false}));return}if(sample.state==='BROWSE'){card.innerHTML+='<p>Select a cell to inspect its saved mobility evidence.</p>';return}card.innerHTML+=sampleSummary(sample);if(!sample.points.length)return;let selected=card.dataset.node,p=sample.points.find(p=>p.node===selected)||sample.points[0],choice=card.dataset.choice||(p.envelope?'potential':'original');if(choice==='potential'&&!p.envelope)choice='original';card.dataset.node=p.node;card.dataset.choice=choice;card.innerHTML+='<label>Sampled place<select data-ugmp-node>'+sample.points.map(q=>'<option value="'+esc(q.node)+'"'+(q.node===p.node?' selected':'')+'>'+esc(q.label)+'</option>').join('')+'</select></label>'+bandControl()+choices(p,choice)+reading(p,choice)+'<button type="button" data-ugmp-locate>Locate sampled start</button><button type="button" data-ugmp-open>Explore place approaches</button>';card.querySelector('[data-ugmp-node]').addEventListener('change',e=>{card.dataset.node=e.target.value;delete card.dataset.choice;renderCard(card,state)});card.querySelector('[data-ugmp-band]').onchange=e=>{S.band=Number(e.target.value);renderCard(card,state)};bindReading(card,p,choice,v=>{card.dataset.choice=v;renderCard(card,state)});card.querySelector('[data-ugmp-open]').addEventListener('click',()=>open({hex:sample.hex,node:p.node,follow:false}))}
-async function mount(){queued=false;let body=root.document?.getElementById('placeReportBody'),state=root.UGA_V2_SELECTION?.snapshot?.();if(!body||!state?.reportOpen)return;let article=body.querySelector('.v2-report-sheet');if(!article)return;let id=stateKey(state),card=article.querySelector('[data-ugmp-card]');if(card?.dataset.focus===id)return;if(!card){card=root.document.createElement('section');card.className='ugmp-card';card.setAttribute('data-ugmp-card','');let footer=article.querySelector('.v2-sheet-footer');article.insertBefore(card,footer?.parentNode===article?footer:null)}card.dataset.focus=id;card.textContent='Loading Mobility profile…';try{if(!['hex','building','lot'].includes(focus(state)?.type))await load();let current=root.UGA_V2_SELECTION?.snapshot?.();if(card.isConnected&&stateKey(current)===id)renderCard(card,current)}catch(e){card.replaceChildren();const h=card.ownerDocument.createElement('h2'),msg=card.ownerDocument.createElement('p');
+async function mount(){queued=false;let body=root.document?.getElementById('placeReportBody'),state=root.UGA_V2_SELECTION?.snapshot?.();if(!body||!state?.reportOpen||body.closest('[data-external-report-kind]'))return;let article=body.querySelector('.v2-report-sheet');if(!article)return;let id=stateKey(state),card=article.querySelector('[data-ugmp-card]');if(card?.dataset.focus===id)return;if(!card){card=root.document.createElement('section');card.className='ugmp-card';card.setAttribute('data-ugmp-card','');let footer=article.querySelector('.v2-sheet-footer');article.insertBefore(card,footer?.parentNode===article?footer:null)}card.dataset.focus=id;card.textContent='Loading Mobility profile…';try{if(!['hex','building','lot'].includes(focus(state)?.type))await load();let current=root.UGA_V2_SELECTION?.snapshot?.();if(card.isConnected&&stateKey(current)===id)renderCard(card,current)}catch(e){card.replaceChildren();const h=card.ownerDocument.createElement('h2'),msg=card.ownerDocument.createElement('p');
  h.textContent=['building','lot'].includes(focus(state)?.type)?'Accessibility in the vicinity':'Mobility';
  msg.textContent='Mobility evidence is unavailable. '+e.message+'. Access remains unassessed.';card.append(h,msg)}}
 function queue(){if(queued)return;queued=true;root.requestAnimationFrame?root.requestAnimationFrame(mount):root.setTimeout(mount,0)}
@@ -1603,6 +1603,8 @@ async function exploreDestinations(place,basis,active=()=>true) {
   const section=doc.getElementById('ugMobilityCitywideSection');
   const details=panel?.querySelector('[data-unet-named]');
   if (!section||!details) throw Error('The Mobility legend is unavailable.');
+  root.UGA_WORKSPACE.minimise();
+  root.UGA_WORKSPACE.setControls(true);
   const mobile=root.matchMedia?.('(max-width:900px)').matches;
   const mobileTab=doc.querySelector('[data-ug-mobility-tab]');
   if (mobile&&mobileTab) mobileTab.click();
@@ -1613,8 +1615,6 @@ async function exploreDestinations(place,basis,active=()=>true) {
   namedConfig.show=true;
   details.open=true;
   sync();
-  const selection=root.UGA_V2_SELECTION;
-  if (selection?.isReportOpen?.()) selection.closeReport();
   root.requestAnimationFrame?.(()=>{
    if (key(target)!==key(place)||!details.isConnected) return;
    details.scrollIntoView({block:'nearest'});
@@ -1940,6 +1940,19 @@ return Object.freeze({restoreDestinations,restoreReach,boot,mount,mountReport,si
   }:null}),setTarget,selectHex:id=>{if(!opening)setTarget({grain:'hex',id:String(id)})}});
 })();
 // Materialise the current report before the publication takes its immutable copy.
+const interruptedReports = new WeakSet();
+function suspendReport(body){
+ const article=body.querySelector('article');
+ if(article && reportTasks.get(article)?.size) interruptedReports.add(article);
+}
+function resumeReport(body){
+ const article=body.querySelector('article');
+ if(!article || !interruptedReports.delete(article)) return;
+ const card=article.querySelector('[data-ugmp-card]'),state=root.UGA_V2_SELECTION.snapshot();
+ if(card) renderCard(card,state);
+ const footprint=article.querySelector('[data-footprint-evidence] > div');
+ if(footprint && state.focus?.type==='building') renderBuildingCard(footprint,state.focus.id,state);
+}
 async function settleForPublication(article=root.document?.querySelector('#placeReportBody article')){
  if (!local() || !root.UGA_V2_SELECTION?.snapshot?.().reportOpen) return;
  await mount();
@@ -1948,5 +1961,5 @@ async function settleForPublication(article=root.document?.querySelector('#place
  while(article?.isConnected && tasks?.size)await Promise.allSettled([...tasks]);
 }
 root.UGA_V2_MOBILITY_NETWORK=NETWORK;
-return Object.freeze({VERSION,warmReportEvidence,settleForPublication,signature:SIGNATURE,network:NETWORK,verify,timeProfile,timeCatalogue,timeCheck,timeHTML,timeCity,renderTime,timeOpacity,showTimeDestinations,railProfile,railCatalogue,railCheck,railHTML,railCity,surfaceDestinations,clearDestinations:onwardClear,citywideProfile:loadHex,serviceProfile:loadServiceProfile,citywideServices:loadCityServices,hexModel,buildingModel,gapReading,gapPanel,model,radial,load,open,close,boot,state:()=>({...S}),data:()=>D});
+return Object.freeze({VERSION,warmReportEvidence,suspendReport,resumeReport,settleForPublication,signature:SIGNATURE,network:NETWORK,verify,timeProfile,timeCatalogue,timeCheck,timeHTML,timeCity,renderTime,timeOpacity,showTimeDestinations,railProfile,railCatalogue,railCheck,railHTML,railCity,surfaceDestinations,clearDestinations:onwardClear,citywideProfile:loadHex,serviceProfile:loadServiceProfile,citywideServices:loadCityServices,hexModel,buildingModel,gapReading,gapPanel,model,radial,load,open,close,boot,state:()=>({...S}),data:()=>D});
 });

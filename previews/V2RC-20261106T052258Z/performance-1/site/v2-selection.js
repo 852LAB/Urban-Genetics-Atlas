@@ -405,6 +405,26 @@
         return emit('selection_changed');
     }
 
+    function openSelection(selection){
+        currentSelection = normaliseSelection(selection);
+        currentFocus = currentSelection.initialFocus;
+        focusHistory = [];
+        reportOpen = true;
+        return emit('report_opened');
+    }
+
+    function checkpoint(){
+        return {selection:currentSelection,focus:currentFocus,history:focusHistory.slice(),reportOpen};
+    }
+
+    function restore(checkpoint){
+        currentSelection = checkpoint.selection;
+        currentFocus = checkpoint.focus;
+        focusHistory = checkpoint.history.slice();
+        reportOpen = checkpoint.reportOpen;
+        return emit('history_restored');
+    }
+
     function clearSelection(){
         currentSelection = null;
         currentFocus = null;
@@ -503,7 +523,7 @@
         createHexSelection,
         createBuildingSelection,
         createLotSelection,
-        setSelection,
+        setSelection,openSelection,checkpoint,restore,
         clearSelection,
         openReport,
         closeReport,

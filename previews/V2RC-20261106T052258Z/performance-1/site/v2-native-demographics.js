@@ -86,7 +86,7 @@
         document.getElementById('demographicsSection')?.addEventListener('input',event=>{if(event.target?.matches?.('[data-uga-demo-opacity]'))update();});
         map.on('click',POINT_LAYER,event=>{
             if(!selected()||!event.features?.[0])return;
-            root.UGA_V2_SELECTION?.clearSelection();
+            root.UGA_V2_REPORT_HOST.previewSourceContext();
             popup.innerHTML=popupHtml(event.features[0].properties||{});
             positionPopup(event.point);
             map.getCanvas().style.cursor='pointer';

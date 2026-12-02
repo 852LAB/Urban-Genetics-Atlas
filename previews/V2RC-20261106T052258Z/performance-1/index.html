@@ -45,6 +45,7 @@
 <!-- UGA_MARKET_ANALYSIS_V01_CSS_START -->
 <link rel="stylesheet" href="site/market-analysis/v0.1/analysis.css?v=stage7c-20261108">
 <!-- UGA_MARKET_ANALYSIS_V01_CSS_END -->
+    <link rel="stylesheet" href="site/workspace.css?v=workspace-1">
 </head>
 
 <body>
@@ -1775,39 +1776,29 @@ FABRIC BODY
         aria-hidden="true"
         hidden
     >
-        <div class="v2-report-header">
-            <button
-                type="button"
-                id="placeReportBack"
-                class="v2-report-back"
-                aria-label="Back to map"
-            >← Map</button>
-
+        <header class="v2-report-header">
+            <button type="button" id="placeReportBack" class="workspace-icon" title="Back to map" aria-label="Back to map" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg></button>
             <div class="v2-report-heading">
-                <div id="placeReportTitle" class="v2-report-title">Selection Summary</div>
-                <div id="placeReportSubtitle" class="v2-report-subtitle">Place overview · Lenses and supporting evidence</div>
+                <div id="placeReportTitle" class="v2-report-title">Report</div>
+                <div id="placeReportSubtitle" class="v2-report-subtitle"></div>
             </div>
-
-            <button type="button" id="shareReport" class="atlas-share-icon" aria-label="Share report" title="Share report" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 10.5 16 6M8.5 13.5 16 18"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="5" r="2.6"/><circle cx="18" cy="19" r="2.6"/></svg></button>
-            <button
-                type="button"
-                id="placeReportPrint"
-                class="v2-report-print"
-                aria-label="Print or save this report"
-                title="Print or save as PDF"
-            >Print</button>
-
-            <button
-                type="button"
-                id="placeReportClose"
-                class="v2-report-close"
-                aria-label="Close place details and clear selection"
-            >×</button>
-        </div>
-
+            <div class="workspace-actions">
+                <button type="button" id="shareReport" class="workspace-icon" title="Share report" aria-label="Share report" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="5" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="m8.5 10.5 7-4m-7 7 7 4"/></svg></button>
+                <button type="button" id="placeReportPrint" class="workspace-icon" title="Print or save as PDF" aria-label="Print or save as PDF" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5M7 17H4V9h16v8h-3M7 14h10v7H7z"/><path d="M16 11h1"/></svg></button>
+                <button type="button" id="placeReportReading" class="workspace-icon" title="Expand reading view" aria-label="Expand reading view" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6m-6 0 6-6M10 20H4v-6m6 0-6 6"/></svg></button>
+                <button type="button" id="placeReportMinimise" class="workspace-icon" title="Minimise report" aria-label="Minimise report" aria-controls="placeReportBody"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 16h14"/></svg></button>
+                <button type="button" id="placeReportClose" class="workspace-icon" title="Close report and clear history" aria-label="Close report and clear history" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+            </div>
+        </header>
+        <button type="button" id="placeReportRestore" aria-controls="placeReportBody" aria-expanded="false" hidden>
+            <span><small id="workspaceDockKind">Report</small><strong id="workspaceDockEntity"></strong></span>
+            <span aria-hidden="true">⌃</span>
+        </button>
         <div id="publicationProgress" hidden><span role="status" aria-live="polite"></span><button type="button">Cancel</button></div>
         <div id="placeReportBody" class="v2-report-body"></div>
     </aside>
+
+    <button type="button" id="workspaceControls" aria-controls="panel" aria-expanded="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h5m5 0h8M3 17h10m5 0h3"/><circle cx="10" cy="7" r="2.3"/><circle cx="15.5" cy="17" r="2.3"/></svg><span>Controls</span></button>
 
     <!-- Status strip -->
     <div id="status" class="glass">
@@ -1862,13 +1853,13 @@ FABRIC BODY
     <script src="site/v2-hex-provider.js"></script>
     <script src="site/v2-climate-provider.js"></script>
     <script src="site/v2-field-adapter.js"></script>
-    <script src="site/v2-selection.js"></script>
+    <script src="site/v2-selection.js?v=workspace-1"></script>
     <script src="site/v2-popup.js"></script>
     <script src="site/v2-hex-report-binding.js"></script>
     <script src="site/v2-report-benchmarks.js"></script>
     <script src="site/v2-mobility-context.js"></script>
     <script src="site/v2-plan-area-names.js?v=place-review-20261121"></script>
-    <script src="site/v2-report.js?v=4"></script>
+    <script src="site/v2-report.js?v=workspace-1"></script>
 <!-- UGA_SRPE_DEV_V01 -->
 <script src="site/market-srpe/v0.1/srpe-register-data.js?v=stage7c-20261108"></script>
 <script src="site/market-srpe/v0.1/srpe-registers.js?v=stage7c-20261108"></script>
@@ -1878,40 +1869,42 @@ FABRIC BODY
 <!-- UGA_NEW_DEVELOPMENTS_AREA_V01 -->
 <script src="site/market-new-developments/v0.4/new-developments-area-data.js?v=stage7c-20261108"></script>
 <script src="site/market-new-developments/v0.6/building-links.js?v=stage7c-20261108"></script>
-<script src="site/market-new-developments/v0.6/new-developments.js?v=publication-share-1"></script>
+<script src="site/market-new-developments/v0.6/new-developments.js?v=workspace-1"></script>
 <!-- UGA Market report experience v0.1 -->
 <script src="site/market-report/v0.1/hkha-context.js?v=stage7c-20261108"></script>
 <script src="site/market-report/v0.1/hkha-secondary.js?v=stage7c-20261108"></script>
 <script src="site/market-report/v0.1/public-housing-data.js?v=stage7c-20261108"></script>
-<script src="site/market-report/v0.1/public-housing.js?v=publication-share-1"></script>
+<script src="site/market-report/v0.1/public-housing.js?v=workspace-1"></script>
 <script src="site/market-report/v0.1/context.js?v=stage7c-20261108"></script>
-<script src="site/market-report/v0.1/report.js?v=stage7c-20261108"></script>
+<script src="site/market-report/v0.1/report.js?v=workspace-1"></script>
     <script src="site/v2-address-search.js"></script>
     <script src="site/v2-entity-provider.js?v=4"></script>
-    <script src="site/v2-entity-binding.js?v=report-prep-1"></script>
-    <script src="site/shared-view.js?v=1"></script>
+    <script src="site/v2-entity-binding.js?v=workspace-1"></script>
+    <script src="site/shared-view.js?v=workspace-1"></script>
     <script defer src="site/publication/vendor/vector-reader.js"></script>
     <script src="site/publication/locator.js?v=radials-1"></script>
     <script src="site/publication/edition.js?v=radials-1"></script>
-    <script src="site/publication/report.js?v=radials-1"></script>
-    <script src="atlas.js?v=report-prep-1"></script>
+    <script src="site/publication/report.js?v=workspace-1"></script>
+    <script src="site/workspace.js?v=1"></script>
+    <script src="site/connected-entities.js?v=1"></script>
+    <script src="atlas.js?v=workspace-1"></script>
     <script src="site/v2-climate-map.js?v=hosted-overlays-20261119-v2"></script>
-    <script src="site/v2-native-demographics.js?v=hosted-overlays-20261119-v2"></script>
+    <script src="site/v2-native-demographics.js?v=workspace-1"></script>
     <script src="site/market-data.js"></script>
 
 <!-- UGA_MOBILITY_REPORT_PROFILES_V01 -->
-<script src="site/mobility-reader/v0.4/report-profiles.js?v=map-prep-1"></script>
+<script src="site/mobility-reader/v0.4/report-profiles.js?v=workspace-1"></script>
 
 <!-- UGA_CENTALINE_CURRENT_V02_JS_START -->
 <script src="site/market-private-resale/v0.2/data.js?v=experience-20261120"></script>
-<script src="site/market-private-resale/v0.2/private-resale.js?v=publication-share-1"></script>
+<script src="site/market-private-resale/v0.2/private-resale.js?v=workspace-1"></script>
 <!-- UGA_CENTALINE_CURRENT_V02_JS_END -->
 <!-- UGA_MARKET_LEGEND_SECTIONS_V01_JS_START -->
 <script src="site/market-panel/v0.1/sections.js?v=experience-20261120"></script>
 <!-- UGA_MARKET_LEGEND_SECTIONS_V01_JS_END -->
 <!-- UGA_MARKET_ANALYSIS_V01_JS_START -->
 <script src="site/market-analysis/v0.1/data.js?v=stage7c-20261108"></script>
-<script src="site/market-analysis/v0.1/analysis.js?v=stage7c-20261108"></script>
+<script src="site/market-analysis/v0.1/analysis.js?v=workspace-1"></script>
 <!-- UGA_MARKET_ANALYSIS_V01_JS_END -->
 <script>if(new URLSearchParams(location.search).get("check")==="market-navigation") import("./qa-market-navigation-20261119.mjs?v=experience-20261120");</script>
 <script>if(new URLSearchParams(location.search).get("check")==="mobility-market") import("./hosted-mobility-check.mjs?v=glass-1");</script>

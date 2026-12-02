@@ -680,12 +680,16 @@
         }).join('')}</div>`;
     }
 
+    function relationButton(item,detail,sharePercent=null){
+        return `<button type="button" class="v2-report-relation" data-v2-focus-type="${escapeHtml(item.type)}" data-v2-focus-id="${escapeHtml(item.id)}" data-v2-focus-label="${escapeHtml(item.label)}"><span><strong>${escapeHtml(item.label)}</strong>${detail?`<small>${escapeHtml(detail)}</small>`:''}${sharePercent!==null?`<i><b style="width:${Math.max(1,Math.min(100,sharePercent)).toFixed(1)}%"></b></i>`:''}</span><b aria-hidden="true">›</b></button>`;
+    }
+
     function relationList(items,emptyText){
         if(!items.length) return `<div class="v2-report-empty" data-state="not_connected">${escapeHtml(emptyText)}</div>`;
         return `<div class="v2-report-relations">${items.slice(0,36).map(item=>{
             const share=item.share===null?'':`${Math.max(0,Math.min(100,item.share*100)).toFixed(item.share<0.1?1:0)}%`;
             const detail=[share?`${share} of current area`:null,item.shareRelated===null?null:`${(item.shareRelated*100).toFixed(item.shareRelated<0.1?1:0)}% of related entity`,item.overlapM2===null?null:`${number(item.overlapM2,0)} m² overlap`].filter(Boolean).join(' · ');
-            return `<button type="button" class="v2-report-relation" data-v2-focus-type="${escapeHtml(item.type)}" data-v2-focus-id="${escapeHtml(item.id)}" data-v2-focus-label="${escapeHtml(item.label)}"><span><strong>${escapeHtml(item.label)}</strong>${detail?`<small>${escapeHtml(detail)}</small>`:''}${share?`<i><b style="width:${Math.max(1,Math.min(100,item.share*100)).toFixed(1)}%"></b></i>`:''}</span><b aria-hidden="true">›</b></button>`;
+            return relationButton(item,detail,share ? item.share*100 : null);
         }).join('')}${items.length>36?`<p class="v2-sheet-note">Showing the 36 largest intersections of ${number(items.length,0)}.</p>`:''}</div>`;
     }
 
@@ -1075,7 +1079,7 @@
         const emptyLots=Number(model.record?.lot_intersection_count)>0
             ? 'The place record reports Lot intersections. Their individual records are unavailable here.'
             : 'No Lot intersection is recorded.';
-        return `<details class="v2-report-technical v2-report-relationships" open><summary>Buildings and Lots connected to this place</summary><div class="v2-sheet-columns"><div>${card('Connected Buildings',relationList(model.relationships.buildings,emptyBuildings))}</div><div>${card('Connected Lots',relationList(model.relationships.lots,emptyLots))}</div></div>${note('Shares are calculated from polygon intersections with the underlying analytical area. Select any row to reopen the report from that Building or Lot viewpoint.')}</details>`;
+        return `<details class="v2-report-technical v2-report-relationships" open><summary>Connected entities</summary><div class="v2-sheet-columns"><div>${card('Connected Buildings',relationList(model.relationships.buildings,emptyBuildings))}</div><div>${card('Connected Lots',relationList(model.relationships.lots,emptyLots))}</div></div>${note('Shares are calculated from polygon intersections with the underlying analytical area. Select any row to reopen the report from that Building or Lot viewpoint.')}</details>`;
     }
 
     function renderReportHtml(model){
@@ -1085,5 +1089,5 @@
         return renderLot(model);
     }
 
-    return Object.freeze({version:VERSION,buildReportViewModel,renderReportHtml,escapeHtml,contextPosition,markSignature,signaturePresentation,mtrAccessibility});
+    return Object.freeze({relationButton,version:VERSION,buildReportViewModel,renderReportHtml,escapeHtml,contextPosition,markSignature,signaturePresentation,mtrAccessibility});
 });

@@ -7102,40 +7102,64 @@ const v2ClimateProvider =
 const v2HydratedSelections = new Map();
 let v2ReportRenderToken = 0;
 
-// UGA_EXTERNAL_REPORT_HOST_V01: display source reports without inventing entity IDs.
-let ugaReturnToNativeReport = false;
+const workspace = window.UGA_WORKSPACE;
+const marketReports=new WeakMap();
+let marketRevision=0;
+function refreshMarketEvidence(body){
+    const article=body.querySelector('article'), binding=marketReports.get(article);
+    if(binding && binding.revision!==marketRevision){
+        window.UGA_MARKET_REPORT_VIEW?.refreshEvidence(article,binding.model);
+        binding.revision=marketRevision;
+    }
+}
+
 window.UGA_V2_REPORT_HOST = Object.freeze({
-    version:'V2_EXTERNAL_REPORT_HOST_V0_1',
-    show({title,subtitle,html,kind='new-development',publication={}}){
-        if(!placeReportPanel || !placeReportBody) throw new Error('Report panel is unavailable.');
-        if(!placeReportPanel.dataset.externalReportKind){
-            ugaReturnToNativeReport = !placeReportPanel.hidden && !!window.UGA_V2_SELECTION?.getSelection();
-        }
+    show({title,subtitle,html,kind='new-development',publication={},connections=null}){
+        const changed=workspace.external(kind,publication,title);
+        const previousScroll=changed ? 0 : placeReportBody.scrollTop;
+        const connectionsOpen=!changed && placeReportBody.querySelector('[data-workspace-connections]')?.open;
         ++v2ReportRenderToken;
-        placeReportTitle.textContent=title;
-        placeReportSubtitle.textContent=subtitle;
-        placeReportBody.innerHTML=html;
-        placeReportBody.scrollTop=0;
         placeReportPanel.dataset.externalReportKind=kind;
         placeReportBody.dataset.publicationType=publication.type || 'Market';
         placeReportBody.dataset.publicationId=publication.id || '';
         placeReportBody.dataset.publicationLocation=publication.location || '';
         placeReportBody.dataset.publicationTitle=publication.title || '';
-        placeReportPanel.hidden=false;
-        placeReportPanel.setAttribute('aria-hidden','false');
-        if(placeReportBack){placeReportBack.textContent='← Back';placeReportBack.setAttribute('aria-label','Back from '+(title || 'source report'));}
-        if(typeof hidePopup==='function') hidePopup();
+        placeReportBody.innerHTML=html;
+        if(connections) window.UGA_CONNECTED_ENTITIES.mount(placeReportBody,connections,connectionsOpen);
+        workspace.identity(connections?.source || 'Market', connections?.name || title,subtitle);
+        placeReportBody.scrollTop=previousScroll;
+        if(changed) hidePopup();
     },
-    close(){
-        ++v2ReportRenderToken;
-        delete placeReportPanel.dataset.externalReportKind;
-        placeReportPanel.hidden=true;
-        placeReportPanel.setAttribute('aria-hidden','true');
-        window.UGA_V2_SELECTION?.closeReport();
+    previewSourceContext(){
+        ++v2PopupRenderToken;
+        previewMapSelection(null);
+        workspace.viewMap();
     },
-    back(){const restore=ugaReturnToNativeReport;this.close();if(restore)window.UGA_V2_SELECTION?.openReport();},
-    isExternal(){return placeReportPanel?.dataset.externalReportKind==='new-development';}
+    mapResult(point,source,name,open){
+        if(!workspace.current) return open();
+        ++v2PopupRenderToken;
+        workspace.setPreview(null);
+        workspace.viewMap();
+        popup.innerHTML='<section class="v2-popup"><header><small></small><h3></h3></header><button type="button">View report</button></section>';
+        popup.querySelector('small').textContent=source;
+        popup.querySelector('h3').textContent=name;
+        popup.querySelector('button').onclick=()=>{hidePopup();return open();};
+        positionPopup({x:point[0],y:point[1]});
+    },
+    close:workspace.close,back:workspace.back,minimise:workspace.minimise,
+    isExternal(){return workspace.kind==='new-development';}
 });
+
+function previewMapSelection(selection){
+    workspace.setPreview(selection);
+    if(selection && workspace.current) workspace.viewMap();
+    if(workspace.current){
+        const cell=placeReportBody.querySelector('article[data-primary-hex-id]')?.dataset.primaryHexId;
+        applyV2SelectedPlaceHighlight(selection || (cell ? {primaryHexId:cell} : v2SelectionApi.getSelection()));
+    }
+    else if(selection) v2SelectionApi.setSelection(selection);
+    else v2SelectionApi.clearSelection();
+}
 
 function applyV2SelectedPlaceHighlight(selection){
 
@@ -7172,7 +7196,7 @@ function hideV2PlaceReport(){
 
 }
 
-async function renderV2PlaceReport(selection, focus=null, historyDepth=0){
+async function renderV2PlaceReport(selection, focus=null){
 
     if(
         !placeReportPanel ||
@@ -7187,8 +7211,9 @@ async function renderV2PlaceReport(selection, focus=null, historyDepth=0){
     const renderToken = ++v2ReportRenderToken;
     delete placeReportPanel.dataset.externalReportKind; // UGA_EXTERNAL_REPORT_NATIVE_RESET_V01
 
-    placeReportTitle.textContent = 'Selection Summary';
-    placeReportSubtitle.textContent = 'Loading report context…';
+    const target=focus || selection.initialFocus;
+    const kind=({hex:'Place',building:'Building',lot:'Lot'})[target.type];
+    workspace.identity(kind,target.type==='hex' ? 'LAB-ID-'+target.id : target.label || target.id,'Loading report context…');
     placeReportBody.innerHTML = `
         <div class="v2-report-empty" data-state="loading">
             Loading the report record…
@@ -7235,35 +7260,16 @@ async function renderV2PlaceReport(selection, focus=null, historyDepth=0){
                 focus
             );
 
-        placeReportTitle.textContent =
-            reportModel.entityType === 'building'
-                ? 'Building Summary'
-                : reportModel.entityType === 'lot'
-                    ? 'Lot Summary'
-                    : 'Selection Summary';
-
-        placeReportSubtitle.textContent =
-            reportModel.subtitle;
-
-        if(placeReportBack){
-            placeReportBack.textContent =
-                historyDepth > 0
-                    ? '← Back'
-                    : '← Map';
-            placeReportBack.setAttribute(
-                'aria-label',
-                historyDepth > 0
-                    ? 'Back to previous report'
-                    : 'Back to map'
-            );
-        }
+        workspace.identity(kind,reportModel.title,reportModel.subtitle);
 
         placeReportBody.innerHTML =
             v2ReportApi.renderReportHtml(
                 reportModel
             );
         const reportArticle=placeReportBody.querySelector('article');
+        marketReports.set(reportArticle,{model:reportModel,revision:marketRevision});
         reportArticle.dataset.primaryHexId=reportModel.hexId;
+        if(!workspace.preview) applyV2SelectedPlaceHighlight({primaryHexId:reportModel.hexId});
         v2ReportApi.markSignature(placeReportBody,reportModel.record);
         window.UGA_PUBLICATION?.bind(reportArticle,reportModel,printStyle);
         placeReportBody.dataset.publicationId = reportModel.focus.id;
@@ -7318,19 +7324,13 @@ function syncV2SelectionUi(state){
         selection
     );
 
-    if(
-        !selection ||
-        !state?.reportOpen
-    ){
-        hideV2PlaceReport();
+    if(workspace.restoring) return;
+    if(!selection || !state?.reportOpen){
+        if(!workspace.current) hideV2PlaceReport();
         return;
     }
-
-    window.UGA_NAVIGATION_RENDER = renderV2PlaceReport(
-        selection,
-        state?.focus || null,
-        Number(state?.historyDepth) || 0
-    );
+    if(!workspace.native(state)) return;
+    window.UGA_NAVIGATION_RENDER = renderV2PlaceReport(selection,state.focus);
 
 }
 
@@ -7349,8 +7349,8 @@ if(v2SelectionApi){
 }
 
 window.addEventListener('uga-market-ready',() => {
-    const state=v2SelectionApi?.snapshot();
-    if(state?.selection && state?.reportOpen) syncV2SelectionUi(state);
+    ++marketRevision;
+    if(workspace.kind==='native') refreshMarketEvidence(placeReportBody);
 });
 
 if(!v2ReportApi){
@@ -7377,7 +7377,9 @@ popup?.addEventListener(
         event.preventDefault();
         event.stopPropagation();
 
-        v2SelectionApi.openReport();
+        if(workspace.preview) v2SelectionApi.openSelection(workspace.preview);
+        else v2SelectionApi.openReport();
+        workspace.reveal();
         hidePopup();
 
         if(
@@ -7401,35 +7403,47 @@ placeReportBody?.addEventListener(
         }
 
         event.preventDefault();
-        v2SelectionApi.focusEntity(
-            target.dataset.v2FocusType,
-            target.dataset.v2FocusId,
-            {label:target.dataset.v2FocusLabel || null}
-        );
-    }
-);
-
-placeReportBack?.addEventListener(
-    'click',
-    () => {
-        if(!v2SelectionApi){
+        const {v2FocusType:type,v2FocusId:id,v2FocusLabel:label}=target.dataset;
+        if(workspace.kind==='native'){
+            v2SelectionApi.focusEntity(type,id,{label});
             return;
         }
-        const state = v2SelectionApi.snapshot();
-        if(Number(state.historyDepth) > 0){
-            v2SelectionApi.backFocus();
-        }else{
-            v2SelectionApi.closeReport();
-        }
+        openConnectedEntity(type,id,target);
     }
 );
 
-placeReportClose?.addEventListener(
-    'click',
-    () => {
-        v2SelectionApi?.clearSelection();
+async function openConnectedEntity(type,id,button){
+    const ticket=workspace.startNavigation();
+    const status=button.closest('[data-workspace-connections]')?.querySelector('[data-navigation-status]');
+    if(status) status.textContent='Opening report…';
+    try{
+        let selection;
+        if(type==='hex') selection=v2SelectionApi.createHexSelection({identity:{hexId:id}});
+        else {
+            const resolved=await v2EntityProvider.resolveEntity(type,id);
+            selection=type==='building' ? v2SelectionApi.createBuildingSelection(resolved) : v2SelectionApi.createLotSelection(resolved);
+        }
+        if(!workspace.isCurrent(ticket)) return;
+        if(status) status.textContent='';
+        v2SelectionApi.openSelection(selection);
+    }catch(error){
+        if(workspace.isCurrent(ticket) && status) status.textContent='Could not open this record. Select it to retry.';
     }
-);
+}
+
+workspace.connect({
+    controls:setPanelMinimized,dismissPopup:hidePopup,
+    cancel:()=>{++v2ReportRenderToken;},
+    clear:()=>{v2SelectionApi.clearSelection();hidePopup();},
+    render:()=>{const state=v2SelectionApi.snapshot();window.UGA_NAVIGATION_RENDER=renderV2PlaceReport(state.selection,state.focus);},
+    suspend:body=>window.UGA_V2_MOBILITY_PROFILES?.suspendReport(body),
+    resume:body=>{
+        const cell=body.querySelector('article[data-primary-hex-id]')?.dataset.primaryHexId;
+        if(cell) applyV2SelectedPlaceHighlight({primaryHexId:cell});
+        refreshMarketEvidence(body);
+        window.UGA_V2_MOBILITY_PROFILES?.resumeReport(body);
+    }
+});
 
 placeReportPrint?.addEventListener(
     'click',
@@ -7569,6 +7583,7 @@ async function openV2AddressCandidate(candidate){
         return;
     }
 
+    const ticket=workspace.startNavigation();
     setV2AddressSearchStatus(`Loading ${candidate.entityType === 'lot' ? 'Lot' : 'Building'} context…`, 'loading');
 
     try{
@@ -7576,12 +7591,12 @@ async function openV2AddressCandidate(candidate){
             v2AddressProvider,
             candidate
         );
+        if(!workspace.isCurrent(ticket)) return;
         const selection = candidate.entityType === 'lot'
             ? v2SelectionApi.createLotSelection(resolution)
             : v2SelectionApi.createBuildingSelection(resolution);
 
-        v2SelectionApi.setSelection(selection);
-        v2SelectionApi.openReport();
+        v2SelectionApi.openSelection(selection);
         hidePopup();
         hideV2AddressSearchResults();
 
@@ -8723,12 +8738,7 @@ async function showClimateLayerPopup(climateFeature, atlasFeature, point, lngLat
                 v2ClimateSelectionViewModel(viewModel,atlasFeature?.properties||null),
                 {lng:lngLat?.lng,lat:lngLat?.lat}
             );
-            const reportWasOpen=v2SelectionApi.isReportOpen();
-            v2SelectionApi.setSelection(selection);
-            if(reportWasOpen){
-                hidePopup();
-                return;
-            }
+            previewMapSelection(selection);
         }
         popup.innerHTML=popupApi.render(viewModel,{climate,climateOnly:!baseViewModel});
         positionPopup(point);
@@ -8839,7 +8849,7 @@ function showPopup(
 
     if(!properties && reclaimedProperties){
 
-        v2SelectionApi?.clearSelection();
+        previewMapSelection(null);
 
         popup.innerHTML = `
             <section class="v2-popup">
@@ -8906,17 +8916,7 @@ function showPopup(
                     }
                 );
 
-            const reportWasOpen =
-                v2SelectionApi.isReportOpen();
-
-            v2SelectionApi.setSelection(
-                selection
-            );
-
-            if(reportWasOpen){
-                hidePopup();
-                return;
-            }
+            previewMapSelection(selection);
 
         }
 
@@ -8935,10 +8935,7 @@ function showPopup(
                     ){
                         return;
                     }
-                    popup.innerHTML = popupApi.render(
-                        viewModel,
-                        {climate}
-                    );
+                    popup.querySelector('.v2-popup-active')?.insertAdjacentHTML('beforebegin',popupApi.climateContextHtml(climate));
                     repositionPopup();
                 })
                 .catch(error => {
@@ -8975,12 +8972,7 @@ function showMobilityPlacePopup(hit, point, lngLat){
         identity:{hexId:hit.hexId},
         activeLayer:{label:hit.label}
     }, lngLat);
-    const reportWasOpen=v2SelectionApi.isReportOpen();
-    v2SelectionApi.setSelection(selection);
-    if(reportWasOpen){
-        hidePopup();
-        return;
-    }
+    previewMapSelection(selection);
     const esc=v2ReportApi.escapeHtml;
     popup.scrollTop=0;
     popup.innerHTML=`
@@ -9079,7 +9071,7 @@ map.on(
 
             ++v2PopupRenderToken;
             hidePopup();
-            v2SelectionApi?.clearSelection();
+            previewMapSelection(null);
 
             return;
 
@@ -11474,8 +11466,7 @@ updateStatus();
     }
 
     function openPanelShell(){
-        const btn = $('#panelMinimize');
-        if(panelIsMinimised() && btn) btn.click();
+        workspace.setControls(true);
     }
 
     function isCollapsed(section){

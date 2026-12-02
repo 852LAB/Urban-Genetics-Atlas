@@ -79,12 +79,15 @@
     input.value=term;input.dispatchEvent(new Event('input',{bubbles:true}));return true;
   }
   function read(report){
-    const map=window.UGA_V2_MAP,c=map.getCenter(),z=map.getZoom(),network=window.UGA_V2_MOBILITY_NETWORK?.state(),f=entity();
+    const map=window.UGA_V2_MAP,c=map.getCenter(),z=map.getZoom(),network=window.UGA_V2_MOBILITY_NETWORK?.state();
+    const preview=!report && window.UGA_WORKSPACE?.preview;
+    const f=preview ? [preview.initialFocus.type,String(preview.initialFocus.id)] : entity();
     const v={c:[round(c.lng,5),round(c.lat,5),round(z,3),round(map.getBearing(),2),round(map.getPitch(),2)],a:controls.map(s=>$(s)?value($(s)):null)};
     while(v.a.at(-1)===null)v.a.pop();
     const u=names('[data-ugs-code]','data-ugs-code'),k=names(city+'[data-legend-class]','data-legend-class');
     if(u.length)v.u=u;if(k.length)v.k=k;if(f)v.e=f;
-    const hit=selection()?.selection?.clickedLngLat;
+    const origin=preview || selection()?.selection;
+    const hit=origin && f?.[1]===origin.primaryHexId ? origin.clickedLngLat : null;
     if(f?.[0]==='hex' && Number.isFinite(hit?.lng)&&Number.isFinite(hit?.lat))v.o=[round(hit.lng,5),round(hit.lat,5)];
     const pins=byKind().map(api=>[api?.state.selected||null,api?.state.pinned||null]);
     if(pins.some(pair=>pair.some(Boolean)))v.m=pins;
