@@ -10966,28 +10966,28 @@ and (orientation:landscape){
     }
 
     /* Normal mobile state: compact magnifying-glass/search control only. */
-    .v2-address-search:not(.is-expanded){
+    .v2-address-search:not(.is-expanded):not(.has-report-bar){
         width:40px;
         padding:2px;
         border-radius:12px;
     }
 
-    .v2-address-search:not(.is-expanded) .v2-address-search-form{
+    .v2-address-search:not(.is-expanded):not(.has-report-bar) .v2-address-search-form{
         display:block;
     }
 
-    .v2-address-search:not(.is-expanded) .v2-address-search-input-row{
+    .v2-address-search:not(.is-expanded):not(.has-report-bar) .v2-address-search-input-row{
         display:block;
     }
 
-    .v2-address-search:not(.is-expanded) .v2-address-search-input,
-    .v2-address-search:not(.is-expanded) .v2-address-search-label,
-    .v2-address-search:not(.is-expanded) .v2-address-search-status,
-    .v2-address-search:not(.is-expanded) .v2-address-search-results{
+    .v2-address-search:not(.is-expanded):not(.has-report-bar) .v2-address-search-input,
+    .v2-address-search:not(.is-expanded):not(.has-report-bar) .v2-address-search-label,
+    .v2-address-search:not(.is-expanded):not(.has-report-bar) .v2-address-search-status,
+    .v2-address-search:not(.is-expanded):not(.has-report-bar) .v2-address-search-results{
         display:none !important;
     }
 
-    .v2-address-search:not(.is-expanded) .v2-address-search-submit{
+    .v2-address-search:not(.is-expanded):not(.has-report-bar) .v2-address-search-submit{
         display:block;
         width:36px;
         height:36px;
@@ -11007,7 +11007,7 @@ and (orientation:landscape){
         width:min(360px,calc(100vw - 16px));
     }
 
-    .v2-address-search:not(.is-expanded){
+    .v2-address-search:not(.is-expanded):not(.has-report-bar){
         width:40px;
     }
 }

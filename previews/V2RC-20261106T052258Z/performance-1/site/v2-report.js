@@ -1089,5 +1089,5 @@
         return renderLot(model);
     }
 
-    return Object.freeze({relationButton,version:VERSION,buildReportViewModel,renderReportHtml,escapeHtml,contextPosition,markSignature,signaturePresentation,mtrAccessibility});
+    return Object.freeze({relationButton,version:VERSION,placeLocation,buildReportViewModel,renderReportHtml,escapeHtml,contextPosition,markSignature,signaturePresentation,mtrAccessibility});
 });

@@ -48,16 +48,19 @@
         document.documentElement.dataset.workspaceLayout = layout;
         paintControls(layout === 'wide' ? desktopControls : false);
     }
-    function identity(kind, name, detail = '') {
+    function identity(kind, name, detail = '', area = '') {
         title.textContent = name || kind;
         subtitle.textContent = detail || kind;
-        id('workspaceDockKind').textContent = kind;
+        dock.dataset.kind = kind;
+        id('workspaceDockKind').textContent = kind + ' report';
+        id('workspaceDockArea').textContent = area;
         id('workspaceDockEntity').textContent = name || kind;
-        dock.setAttribute('aria-label', 'Restore ' + kind + ' report, ' + (name || kind));
+        dock.setAttribute('aria-label', 'Restore ' + kind + ' report, ' + [name || kind,area].filter(Boolean).join(', '));
     }
     function paintMode() {
         report.dataset.workspaceMode = mode;
         dock.hidden = mode !== 'minimised';
+        id('v2AddressSearch').classList.toggle('has-report-bar',!dock.hidden);
         const isReading = mode === 'reading';
         reading.setAttribute('aria-pressed', String(isReading));
         reading.title = isReading ? 'Return to map view' : 'Expand reading view';
@@ -89,7 +92,8 @@
         current.meta = {...body.dataset};
         current.name = title.textContent;
         current.subtitle = subtitle.textContent;
-        current.kindTitle = id('workspaceDockKind').textContent;
+        current.kindTitle = dock.dataset.kind;
+        current.area = id('workspaceDockArea').textContent;
         current.nodes = Array.from(body.childNodes);
         if (current.kind === 'native') hooks.suspend(body);
         current.focused = body.contains(document.activeElement) ? document.activeElement : null;
@@ -170,7 +174,7 @@
             const nodes = previous.nodes;
             delete previous.nodes;
             body.replaceChildren(...nodes);
-            identity(previous.kindTitle, previous.name, previous.subtitle);
+            identity(previous.kindTitle, previous.name, previous.subtitle, previous.area);
             if (previous.kind === 'native' && !body.querySelector('article')) hooks.render();
             const incomplete = previous.kind === 'new-development' && body.querySelector('[data-nd-units-status],[data-nd-snapshot-status],[data-nd-registry-status]');
             if (api && (incomplete || previous.filters !== filterKey(api.state))) api.renderSharedReport();

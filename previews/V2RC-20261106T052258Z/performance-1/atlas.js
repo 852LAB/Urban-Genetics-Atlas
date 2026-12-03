@@ -7126,7 +7126,7 @@ window.UGA_V2_REPORT_HOST = Object.freeze({
         placeReportBody.dataset.publicationTitle=publication.title || '';
         placeReportBody.innerHTML=html;
         if(connections) window.UGA_CONNECTED_ENTITIES.mount(placeReportBody,connections,connectionsOpen);
-        workspace.identity(connections?.source || 'Market', connections?.name || title,subtitle);
+        workspace.identity(connections?.source || 'Market', connections?.name || title,subtitle,connections?.area || publication.location);
         placeReportBody.scrollTop=previousScroll;
         if(changed) hidePopup();
     },
@@ -7260,7 +7260,7 @@ async function renderV2PlaceReport(selection, focus=null){
                 focus
             );
 
-        workspace.identity(kind,reportModel.title,reportModel.subtitle);
+        workspace.identity(kind,reportModel.title,reportModel.subtitle,v2ReportApi.placeLocation(reportModel.record,reportModel.place?.geography?.hadDistrict));
 
         placeReportBody.innerHTML =
             v2ReportApi.renderReportHtml(

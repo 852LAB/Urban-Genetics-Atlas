@@ -21,7 +21,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
     <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.9.0/dist/maplibre-gl.css" rel="stylesheet">
-    <link href="styles.css?v=map-prep-1" rel="stylesheet">
+    <link href="styles.css?v=workspace-2" rel="stylesheet">
     <link href="site/market-data.css" rel="stylesheet">
 <!-- UGA_SRPE_CSS_V01 -->
 <link rel="stylesheet" href="site/market-srpe/v0.1/srpe-registers.css?v=stage7c-20261108">
@@ -45,7 +45,7 @@
 <!-- UGA_MARKET_ANALYSIS_V01_CSS_START -->
 <link rel="stylesheet" href="site/market-analysis/v0.1/analysis.css?v=stage7c-20261108">
 <!-- UGA_MARKET_ANALYSIS_V01_CSS_END -->
-    <link rel="stylesheet" href="site/workspace.css?v=workspace-1">
+    <link rel="stylesheet" href="site/workspace.css?v=2">
 </head>
 
 <body>
@@ -267,6 +267,10 @@
         aria-label="Address, Building and Lot search results"
         hidden
     ></div>
+        <button type="button" id="placeReportRestore" class="glass" aria-controls="placeReportBody" aria-expanded="false" hidden>
+            <span><small id="workspaceDockKind">Report</small><strong id="workspaceDockEntity"></strong><span id="workspaceDockArea"></span></span>
+            <span aria-hidden="true">⌃</span>
+        </button>
 </div>
 
 <!-- =====================================================
@@ -1790,10 +1794,7 @@ FABRIC BODY
                 <button type="button" id="placeReportClose" class="workspace-icon" title="Close report and clear history" aria-label="Close report and clear history" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
             </div>
         </header>
-        <button type="button" id="placeReportRestore" aria-controls="placeReportBody" aria-expanded="false" hidden>
-            <span><small id="workspaceDockKind">Report</small><strong id="workspaceDockEntity"></strong></span>
-            <span aria-hidden="true">⌃</span>
-        </button>
+
         <div id="publicationProgress" hidden><span role="status" aria-live="polite"></span><button type="button">Cancel</button></div>
         <div id="placeReportBody" class="v2-report-body"></div>
     </aside>
@@ -1853,13 +1854,13 @@ FABRIC BODY
     <script src="site/v2-hex-provider.js"></script>
     <script src="site/v2-climate-provider.js"></script>
     <script src="site/v2-field-adapter.js"></script>
-    <script src="site/v2-selection.js?v=workspace-1"></script>
+    <script src="site/v2-selection.js?v=workspace-2"></script>
     <script src="site/v2-popup.js"></script>
     <script src="site/v2-hex-report-binding.js"></script>
     <script src="site/v2-report-benchmarks.js"></script>
     <script src="site/v2-mobility-context.js"></script>
     <script src="site/v2-plan-area-names.js?v=place-review-20261121"></script>
-    <script src="site/v2-report.js?v=workspace-1"></script>
+    <script src="site/v2-report.js?v=workspace-2"></script>
 <!-- UGA_SRPE_DEV_V01 -->
 <script src="site/market-srpe/v0.1/srpe-register-data.js?v=stage7c-20261108"></script>
 <script src="site/market-srpe/v0.1/srpe-registers.js?v=stage7c-20261108"></script>
@@ -1869,42 +1870,42 @@ FABRIC BODY
 <!-- UGA_NEW_DEVELOPMENTS_AREA_V01 -->
 <script src="site/market-new-developments/v0.4/new-developments-area-data.js?v=stage7c-20261108"></script>
 <script src="site/market-new-developments/v0.6/building-links.js?v=stage7c-20261108"></script>
-<script src="site/market-new-developments/v0.6/new-developments.js?v=workspace-1"></script>
+<script src="site/market-new-developments/v0.6/new-developments.js?v=workspace-2"></script>
 <!-- UGA Market report experience v0.1 -->
 <script src="site/market-report/v0.1/hkha-context.js?v=stage7c-20261108"></script>
 <script src="site/market-report/v0.1/hkha-secondary.js?v=stage7c-20261108"></script>
 <script src="site/market-report/v0.1/public-housing-data.js?v=stage7c-20261108"></script>
-<script src="site/market-report/v0.1/public-housing.js?v=workspace-1"></script>
+<script src="site/market-report/v0.1/public-housing.js?v=workspace-2"></script>
 <script src="site/market-report/v0.1/context.js?v=stage7c-20261108"></script>
-<script src="site/market-report/v0.1/report.js?v=workspace-1"></script>
+<script src="site/market-report/v0.1/report.js?v=workspace-2"></script>
     <script src="site/v2-address-search.js"></script>
     <script src="site/v2-entity-provider.js?v=4"></script>
-    <script src="site/v2-entity-binding.js?v=workspace-1"></script>
-    <script src="site/shared-view.js?v=workspace-1"></script>
+    <script src="site/v2-entity-binding.js?v=workspace-2"></script>
+    <script src="site/shared-view.js?v=workspace-2"></script>
     <script defer src="site/publication/vendor/vector-reader.js"></script>
     <script src="site/publication/locator.js?v=radials-1"></script>
     <script src="site/publication/edition.js?v=radials-1"></script>
-    <script src="site/publication/report.js?v=workspace-1"></script>
-    <script src="site/workspace.js?v=1"></script>
+    <script src="site/publication/report.js?v=workspace-2"></script>
+    <script src="site/workspace.js?v=2"></script>
     <script src="site/connected-entities.js?v=1"></script>
-    <script src="atlas.js?v=workspace-1"></script>
+    <script src="atlas.js?v=workspace-2"></script>
     <script src="site/v2-climate-map.js?v=hosted-overlays-20261119-v2"></script>
-    <script src="site/v2-native-demographics.js?v=workspace-1"></script>
+    <script src="site/v2-native-demographics.js?v=workspace-2"></script>
     <script src="site/market-data.js"></script>
 
 <!-- UGA_MOBILITY_REPORT_PROFILES_V01 -->
-<script src="site/mobility-reader/v0.4/report-profiles.js?v=workspace-1"></script>
+<script src="site/mobility-reader/v0.4/report-profiles.js?v=workspace-2"></script>
 
 <!-- UGA_CENTALINE_CURRENT_V02_JS_START -->
 <script src="site/market-private-resale/v0.2/data.js?v=experience-20261120"></script>
-<script src="site/market-private-resale/v0.2/private-resale.js?v=workspace-1"></script>
+<script src="site/market-private-resale/v0.2/private-resale.js?v=workspace-2"></script>
 <!-- UGA_CENTALINE_CURRENT_V02_JS_END -->
 <!-- UGA_MARKET_LEGEND_SECTIONS_V01_JS_START -->
 <script src="site/market-panel/v0.1/sections.js?v=experience-20261120"></script>
 <!-- UGA_MARKET_LEGEND_SECTIONS_V01_JS_END -->
 <!-- UGA_MARKET_ANALYSIS_V01_JS_START -->
 <script src="site/market-analysis/v0.1/data.js?v=stage7c-20261108"></script>
-<script src="site/market-analysis/v0.1/analysis.js?v=workspace-1"></script>
+<script src="site/market-analysis/v0.1/analysis.js?v=workspace-2"></script>
 <!-- UGA_MARKET_ANALYSIS_V01_JS_END -->
 <script>if(new URLSearchParams(location.search).get("check")==="market-navigation") import("./qa-market-navigation-20261119.mjs?v=experience-20261120");</script>
 <script>if(new URLSearchParams(location.search).get("check")==="mobility-market") import("./hosted-mobility-check.mjs?v=glass-1");</script>
