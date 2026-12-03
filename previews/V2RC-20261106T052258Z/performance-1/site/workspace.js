@@ -189,6 +189,13 @@
 
     function connect(callbacks) {
         hooks = callbacks;
+        const search = id('v2AddressSearch');
+        const positionReport = () => {
+            report.style.setProperty('--below-search', Math.ceil(search.getBoundingClientRect().bottom + 8) + 'px');
+        };
+        new ResizeObserver(positionReport).observe(search);
+        window.addEventListener('resize', positionReport);
+        positionReport();
         resize();
         controlsButton.addEventListener('click', () => setControls(!controlsOpen));
         // Use the existing small-screen launcher, including keyboard activation.

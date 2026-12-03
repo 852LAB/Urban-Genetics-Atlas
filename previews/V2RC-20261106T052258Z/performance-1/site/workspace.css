@@ -45,3 +45,11 @@
   }
 }
 @media print {#workspaceControls,#placeReportRestore,.workspace-connections {display:none!important;}}
+
+@media screen {
+  [data-workspace-layout] #v2AddressSearch {z-index:111;}
+  [data-workspace-layout]:not([data-workspace-layout="sheet"]) #placeReportPanel[data-workspace-mode]:not([data-workspace-mode="minimised"]) {top:var(--below-search);}
+  [data-workspace-layout="sheet"] #placeReportPanel[data-workspace-mode] {max-height:calc(100dvh - var(--below-search) - max(57px,env(safe-area-inset-bottom)));}
+  #placeReportBody [role="tablist"][data-ug-report-tabs] {flex-wrap:nowrap;overflow-x:auto;gap:3px;}
+  #placeReportBody [data-ug-report-tabs] button {padding-inline:6px;white-space:nowrap;}
+}

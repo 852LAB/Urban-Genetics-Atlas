@@ -1,6 +1,6 @@
 {
   "release_id": "V2RC-20261106T052258Z",
-  "entry_revision": "adaptive-workspace-2",
+  "entry_revision": "adaptive-workspace-3",
   "shared_view_format": 1,
   "entry": "https://852lab.github.io/Urban-Genetics-Atlas/",
   "application": "previews/V2RC-20261106T052258Z/performance-1/",
@@ -20,7 +20,7 @@
     "assets/og-image.png": "20183a0bf7be3ea4a41431d110a3d26a0db5b6873b3f4a7d2fe8e6b28bdbb9c3",
     "atlas.js": "a7b32994a64d7d89fc5393760a738574e684672737bb67ccd44b9b755c78f5a7",
     "hosted-mobility-check.mjs": "8a53d5f68f1ae27d3d2ca4a2a708115f622a0a6f7c0f5dc40542e96b2e0328f8",
-    "index.html": "c2b762bbcf157fc14fdfc54b969db144c14e101945b019ee4761db81edef40fa",
+    "index.html": "2ac3ecc5bea5e3137ada94e79ca4410cd01e95061ab58fa2f94cafdc7e4fae06",
     "preview-status.json": "6f9e11eb4ecf340d0cf0c5ed8a7542d15566ebcef12d521ca29d7e2e83e01071",
     "qa-market-navigation-20261119.mjs": "e78c50c5d08c0c8426f6034719d44734060eaa3384fd52931ce9c07f503cf544",
     "site/atlas-stats.json": "4055ae9f9ca17fa87a1210cbcdddad1bcb27b1cf7e75f152aa101f47d1788baf",
@@ -126,8 +126,8 @@
     "site/v2-report.js": "b9bce30c5120f195f520b3126471c46f4124e5228872a4b6657789d5162ec84a",
     "site/v2-selection.js": "859ea94e0ceebf667cd42f8a31dd5fef10d69fbf2f5c4dfd6d49091fca1a63e5",
     "site/v2-site-config.js": "66d4aefd0755d9413d70ac9f07e22b9d724ff057f309152ec94809969e9c3fba",
-    "site/workspace.css": "8a3c87b06dc0938c856641d2c8b6f67b6542dfffa5630a29e170a69b4eb3d9ef",
-    "site/workspace.js": "c0197c8b67c0d307e83d901147432b59043ae68089790c69643cf765747a1c1e",
+    "site/workspace.css": "e463f35ae128267aa739526f64dc4e3a927eb3c536bb1d08914d5bc29f18a1bf",
+    "site/workspace.js": "a7dad8557bf1f38f09738588cb5b14d00c99a5ccb99f0dea1918c5c2726079a1",
     "styles.css": "4b21e0565da45264aec9eaabe37689453aa498e85c608ba60615e6872cd60d79"
   },
   "data_binding": "previews/V2RC-20261106T052258Z/performance-1/site/v2-site-config.js",
