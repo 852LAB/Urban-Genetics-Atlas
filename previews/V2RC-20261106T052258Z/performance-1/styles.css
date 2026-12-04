@@ -11536,3 +11536,15 @@ and (orientation:landscape){
 @media(prefers-reduced-motion:reduce){
   #welcomeOverlay,#welcomePanel,#welcomeHarbour * {animation:none!important;transition:none!important}
 }
+
+/* A shallow projective tilt gives the foreground edge a little more width. */
+#welcomeHarbour .graphic {transform:perspective(800px) rotateX(12deg);transform-origin:50% 50%}
+#welcomeHarbour .plate-face {transform-origin:0 105px}
+#welcomeHarbour .register-lines path {vector-effect:non-scaling-stroke;stroke-width:.65px}
+#welcomeHarbour .plate-face,#welcomeHarbour .register-lines path {transition:transform 950ms cubic-bezier(.25,.65,.22,1)}
+#welcomeHarbour .is-focused .sectionlabel {fill:#1b565c;font-weight:700}
+#welcomeHarbour .tabs {flex-wrap:nowrap;overflow-x:auto;gap:2px}
+#welcomeHarbour .tabs button {flex:0 0 auto;white-space:nowrap}
+@media(max-width:760px){
+  #welcomeHarbour .tabs button {padding-inline:4px}
+}
