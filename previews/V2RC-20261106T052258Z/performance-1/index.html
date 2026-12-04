@@ -21,7 +21,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
     <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.9.0/dist/maplibre-gl.css" rel="stylesheet">
-    <link href="styles.css?v=workspace-2" rel="stylesheet">
+    <link href="styles.css?v=harbour-1" rel="stylesheet">
     <link href="site/market-data.css" rel="stylesheet">
 <!-- UGA_SRPE_CSS_V01 -->
 <link rel="stylesheet" href="site/market-srpe/v0.1/srpe-registers.css?v=stage7c-20261108">
@@ -129,11 +129,11 @@
                         id="welcomeTitle"
                         class="welcome-title"
                     >
-                        Explore Hong Kong
+                        852LAB
                     </div>
 
                     <div class="welcome-subtitle">
-                        852LAB · Powered by Urban Genetics
+                        Powered by Urban Genetics
                     </div>
 
                 </div>
@@ -154,31 +154,10 @@
 
         <!-- Welcome message -->
 
-        <div class="welcome-content">
-            <p class="uga-welcome-lead">Search for a place or follow a question about the city. Select a place on the map to see its evidence and explore nearby Buildings and Lots.</p>
-            <div class="uga-welcome-choices" role="group" aria-label="Choose where to start">
-                <button type="button" class="uga-welcome-choice" data-uga-start="search">
-                    <span class="uga-choice-title">Find a place</span>
-                    <span class="uga-choice-copy">Search by address, building name or lot number.</span>
-                </button>
-                <button type="button" class="uga-welcome-choice" data-uga-start="analysis">
-                    <span class="uga-choice-title">Compare urban patterns</span>
-                    <span class="uga-choice-copy">Explore the five traits behind the Urban Genetic Signature.</span>
-                </button>
-                <button type="button" class="uga-welcome-choice" data-uga-start="fabric">
-                    <span class="uga-choice-title">Explore the built city</span>
-                    <span class="uga-choice-copy">Start with reclaimed land, then explore buildings and infrastructure.</span>
-                </button>
-                <button type="button" class="uga-welcome-choice" data-uga-start="market-sources">
-                    <span class="uga-choice-title">Explore Market</span>
-                    <span class="uga-choice-copy">Read estate records or compare activity across market areas.</span>
-                </button>
-                <button type="button" class="uga-welcome-choice" data-uga-start="mobility" hidden>
-                    <span class="uga-choice-title">Explore Mobility</span>
-                    <span class="uga-choice-copy">Compare citywide connections or explore modelled journeys from a place.</span>
-                </button>
-            </div>
-        </div>
+        <div class="welcome-content" id="welcomeHarbour"><div class="harbour-spread"><div class="harbour-intro"><h1>See the city <em>differently.</em></h1>
+<p class="harbour-lead">Hong Kong’s urban intelligence and decision-making platform.</p>
+<p>Follow a building from its waterfront origins to the rail networks, communities and plans that shape its surroundings.</p>
+<div class="harbour-actions"><button type="button" data-uga-start="search"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><span>Search an address</span></button><button type="button" data-uga-start="fabric"><img loading="lazy" src="assets/Fabric_Icon.png" alt=""><span>Explore the fabric</span></button></div></div><div class="harbour-figure" aria-busy="true"><p>Preparing the harbour drawing…</p></div><section class="editor" hidden aria-labelledby="readTitle"><h2 id="readTitle">Read the harbour</h2><div class="tabs" role="group" aria-label="Choose evidence or analysis"><button data-mode="planning" aria-pressed="true">Planning</button><button data-mode="history" aria-pressed="false">Reclamation</button><button data-mode="people" aria-pressed="false">Residents</button><button data-mode="lenses" aria-pressed="false">Lenses</button></div><p class="read" id="read"></p><div class="options" data-for="planning"><div class="zonefilters" role="group" aria-label="Highlight a planning category"><button data-zone="Residential" aria-pressed="false"><i style="background:#d76b63"></i>Residential</button><button data-zone="Commercial" aria-pressed="false"><i style="background:#7f80c9"></i>Commercial</button><button data-zone="G/IC" aria-pressed="false"><i style="background:#5f9ea0"></i>G/IC</button><button data-zone="Open space" aria-pressed="false"><i style="background:#72a777"></i>Open space</button><button data-zone="Other uses" aria-pressed="false"><i style="background:#8ca38c"></i>Other uses</button></div><small id="zoneCount" aria-live="polite"></small></div><div class="options" data-for="history" hidden><label class="time">Through <output id="yearValue" for="year">2010</output><input id="year" aria-label="Show mapped reclamation through year" type="range" min="1842" max="2010" step="1" value="2010"></label></div><div class="options" data-for="people" hidden><small>Fewer <i class="ramp"></i> More residents per 100 m cell</small></div><div class="options" data-for="lenses" hidden><div class="seg" role="group" aria-label="Analytical Lens"><button data-lens="signature" aria-pressed="true">Signature</button><button data-lens="pressure" aria-pressed="false">Development Pressure</button></div><small id="legendLens"></small></div></section></div><section class="harbour-questions"><h2>What would you like to investigate?</h2><div><button type="button" data-uga-start="analysis"><img loading="lazy" src="assets/Analysis_Icon.png" alt=""><span>Where is the city changing?</span></button><button type="button" data-uga-start="mobility"><img loading="lazy" src="assets/Mobility_Icon.png" alt=""><span>What can I reach?</span></button><button type="button" data-uga-start="market-sources"><img loading="lazy" src="assets/Market_Icon.png" alt=""><span>How is the market moving?</span></button><button type="button" data-uga-start="demographics"><img loading="lazy" src="assets/Demographics_Icon.png" alt=""><span>Who lives here?</span></button><button type="button" data-uga-start="climate"><img loading="lazy" src="assets/Climate_Icon.png" alt=""><span>How exposed is this place?</span></button></div></section><div class="harbour-notes"><details><summary>Drawing notes and colour keys</summary><p>The plates share one oblique projection. Building stems use the supplied age / heritage point layer, with vertical exaggeration. Rail follows the supplied MTR line geometry. Reclamation uses the dates and polygon footprints in Reclaimed Land V1.1. The year slider filters that plate alone. It does not reconstruct a complete historical shoreline.</p><p>Planning, residents, Signature and Pressure use the released V2 public Hex map v0.1, from V2RC-20261106T052258Z. Planning colours group numbered zone variants with their parent class. Each cell shows its dominant zone by overlap. The category buttons highlight the drawing. Consult the statutory plan and its notes for parcel-level planning provisions. G/IC means Government, Institution or Community.</p><div class="key"><span><i style="background:#d76b63"></i>Residential</span><span><i style="background:#7f80c9"></i>Commercial</span><span><i style="background:#999adc"></i>Commercial / residential</span><span><i style="background:#5f9ea0"></i>G/IC</span><span><i style="background:#8ca38c"></i>Other specified uses</span><span><i style="background:#72a777"></i>Open space</span><span><i style="background:#6fa56a"></i>Green belt</span><span><i style="background:#7f9eae"></i>Country park</span><span><i style="background:#b08f62"></i>Comprehensive development</span><span><i style="background:#b2a5a0"></i>MRDJ</span><span><i style="background:#aaaaaa"></i>Other categories</span></div><p>Population uses the model’s 2021 Census allocation to buildings and cells. Colour increases on the Atlas’s logarithmic scale. Pale cells have zero allocated residents. A building can stand in a cell with no allocated residents. The location marker follows Central Plaza’s building point into cell 209203.</p><div class="key"><span><i style="background:#D25B48"></i>Transforming Core</span><span><i style="background:#D89A43"></i>Emerging Change</span><span><i style="background:#A95F68"></i>Ageing Transition</span><span><i style="background:#786AA0"></i>Vertical Mature</span><span><i style="background:#8F7862"></i>Legacy Fabric</span><span><i style="background:#518882"></i>Connected Fabric</span><span><i style="background:#7D8790"></i>Stable Fabric</span><span><i style="background:#D0D3D7"></i>Unassessed</span></div></details></div></div>
 
         <!-- Welcome footer -->
 
@@ -1888,7 +1867,7 @@ FABRIC BODY
     <script src="site/publication/report.js?v=workspace-2"></script>
     <script src="site/workspace.js?v=3"></script>
     <script src="site/connected-entities.js?v=1"></script>
-    <script src="atlas.js?v=workspace-2"></script>
+    <script src="atlas.js?v=harbour-1"></script>
     <script src="site/v2-climate-map.js?v=hosted-overlays-20261119-v2"></script>
     <script src="site/v2-native-demographics.js?v=workspace-2"></script>
     <script src="site/market-data.js"></script>

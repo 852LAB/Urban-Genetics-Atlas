@@ -2187,6 +2187,27 @@ loadAtlasStats();
 // Open welcome message
 // -----------------------------------------------------
 
+let harbourOpening;
+function loadHarbourOpening(){
+    const root = document.getElementById('welcomeHarbour');
+    const figure = root.querySelector('.harbour-figure');
+    if(!harbourOpening){
+        harbourOpening = Promise.all([
+            import('./site/welcome/drawing.js'),
+            fetch('site/welcome/drawing.html').then(response => {
+                if(!response.ok) throw new Error('Drawing unavailable');
+                return response.text();
+            })
+        ]).then(([drawing, markup]) => {
+            figure.innerHTML = markup;
+            drawing.initialise(root, welcomeOverlay);
+            root.querySelector('.editor').hidden = false;
+        }).catch(() => {
+            harbourOpening = null;
+            figure.textContent = 'The harbour drawing could not be loaded. You can still explore the Atlas below.';
+        }).finally(() => figure.setAttribute('aria-busy','false'));
+    }
+}
 function showWelcome(){
 
     if(!welcomeOverlay){
@@ -2194,6 +2215,7 @@ function showWelcome(){
     }
 
     welcomeOverlay.classList.remove('hidden');
+    loadHarbourOpening();
 
     welcomeOverlay.setAttribute(
         'aria-hidden',
@@ -2201,7 +2223,7 @@ function showWelcome(){
     );
     requestAnimationFrame(() => {
         if(!welcomeOverlay.classList.contains('hidden')){
-            document.querySelector('#welcomePanel [data-uga-start=search]')?.focus({preventScroll:true});
+            welcomeClose?.focus({preventScroll:true});
         }
     });
 
@@ -2210,7 +2232,7 @@ function showWelcome(){
 welcomeOverlay?.addEventListener('keydown', event => {
     if(event.key === 'Escape'){ event.preventDefault(); closeWelcome(); return; }
     if(event.key !== 'Tab') return;
-    const controls = Array.from(welcomeOverlay.querySelectorAll('button:not([hidden]):not([disabled]), input:not([disabled])'));
+    const controls = Array.from(welcomeOverlay.querySelectorAll('button:not(:disabled), input:not(:disabled), summary')).filter(el => el.getClientRects().length);
     const end = event.shiftKey ? controls[0] : controls.at(-1);
     if(document.activeElement !== end) return;
     event.preventDefault();
@@ -2236,6 +2258,8 @@ function closeWelcome(){
         'true'
     );
 
+
+    welcomeOverlay.dispatchEvent(new Event('welcomeclosed'));
 
     if(
         welcomeDontShow &&
@@ -6755,45 +6779,20 @@ perfMark('All sources registered');
 // =====================================================
 // V2 SELECTED PLACE HIGHLIGHT
 // =====================================================
-// Persistent selection is separate from transient hover. Stage 03 selects
-// only a Hex; Building geometry/highlighting will be added only when an
-// authoritative Building relationship is connected.
-
-    map.addLayer({
-
-        id:'v2-selected-place',
-
-        type:'line',
-
-        source:'atlas',
-
-        'source-layer':
-            ATLAS_SOURCE_LAYER,
-
-        paint:{
-
-            'line-color':'#1f2937',
-
-            'line-width':[
-                'interpolate',
-                ['linear'],
-                ['zoom'],
-                10, 2.4,
-                13, 3.2,
-                16, 4.0
-            ],
-
-            'line-opacity':0.92
-
-        },
-
-        filter:[
-            '==',
-            ['to-string',['get','hex_id']],
-            ''
-        ]
-
-    });
+    for(const [id, colour, width] of [
+        ['v2-selected-place-casing', '#ffffff', 5.5],
+        ['v2-selected-place', '#172e42', 2.6]
+    ]){
+        map.addLayer({
+            id, type:'line', source:'atlas', 'source-layer':ATLAS_SOURCE_LAYER,
+            layout:{'line-join':'round', 'line-cap':'round'},
+            paint:{
+                'line-color':colour,
+                'line-width':['interpolate',['linear'],['zoom'],10,width * 0.75,16,width]
+            },
+            filter:['==',['to-string',['get','hex_id']], '']
+        });
+    }
 
 perfMark('All layers registered');
 
@@ -7161,24 +7160,28 @@ function previewMapSelection(selection){
     else v2SelectionApi.clearSelection();
 }
 
+let selectedHexId = '';
+let highlightOrderFrame = 0;
+function raiseSelectedHex(){
+    highlightOrderFrame = 0;
+    if(!selectedHexId || !map.getLayer('v2-selected-place-casing')) return;
+    const order = map.getLayersOrder();
+    if(order.at(-2) === 'v2-selected-place-casing' && order.at(-1) === 'v2-selected-place') return;
+    map.moveLayer('v2-selected-place-casing');
+    map.moveLayer('v2-selected-place');
+}
+// Other modules can add layers asynchronously after selection.
+map.on('styledata', () => {
+    if(selectedHexId && !highlightOrderFrame) highlightOrderFrame = requestAnimationFrame(raiseSelectedHex);
+});
+
 function applyV2SelectedPlaceHighlight(selection){
-
-    if(!map.getLayer('v2-selected-place')){
-        return;
+    selectedHexId = String(selection?.primaryHexId || '');
+    const filter = ['==',['to-string',['get','hex_id']], selectedHexId];
+    for(const id of ['v2-selected-place-casing','v2-selected-place']){
+        if(map.getLayer(id)) map.setFilter(id,filter);
     }
-
-    const hexId =
-        selection?.primaryHexId || '';
-
-    map.setFilter(
-        'v2-selected-place',
-        [
-            '==',
-            ['to-string',['get','hex_id']],
-            String(hexId)
-        ]
-    );
-
+    if(!highlightOrderFrame) raiseSelectedHex();
 }
 
 function hideV2PlaceReport(){
@@ -7454,6 +7457,40 @@ placeReportPrint?.addEventListener(
 // V2 Building search shell
 // -----------------------------------------------------
 
+let searchedBuildingMarker = null;
+let addressSelectionVersion = 0;
+
+function clearSearchedBuilding(){
+    addressSelectionVersion++;
+    searchedBuildingMarker?.remove();
+    searchedBuildingMarker = null;
+}
+
+// Centre the searched building in the part of the map visible beside the report,
+// or above the report sheet on a portrait display.
+function searchedBuildingOffset(){
+    const frame = map.getContainer().getBoundingClientRect();
+    const report = placeReportPanel.getBoundingClientRect();
+    if(!report.width || !report.height) return [0,0];
+    if(document.documentElement.dataset.workspaceLayout === 'sheet'){
+        const top = Math.max(frame.top, v2AddressSearch.getBoundingClientRect().bottom);
+        return [0, (top + report.top - frame.top - frame.bottom) / 2];
+    }
+    const rail = panel.getBoundingClientRect();
+    const right = rail.width && rail.left >= report.right ? rail.left : frame.right;
+    return [(report.right + right - frame.left - frame.right) / 2, 0];
+}
+
+function markSearchedBuilding(center, label){
+    const pin = document.createElement('div');
+    pin.className = 'searched-building-pin';
+    pin.setAttribute('role','img');
+    pin.setAttribute('aria-label','Searched building · ' + label);
+    pin.innerHTML = '<svg width="32" height="40" viewBox="0 0 32 40" aria-hidden="true"><path d="M16 38C13 32 2 22 2 15a14 14 0 0 1 28 0c0 7-11 17-14 23Z" fill="#20384b" stroke="white" stroke-width="2.4"/><circle cx="16" cy="15" r="6" fill="#ffcf70" stroke="white" stroke-width="1.5"/></svg>';
+    searchedBuildingMarker = new maplibregl.Marker({element:pin, anchor:'bottom', subpixelPositioning:true})
+        .setLngLat([center.lng,center.lat]).addTo(map);
+}
+
 let v2AddressSearchCandidates = [];
 let v2AddressSearchAbortController = null;
 let v2AddressSearchTimer = null;
@@ -7533,6 +7570,8 @@ function updateV2AddressSearchActiveResult(){
 }
 
 async function runV2AddressSearch(query){
+    clearSearchedBuilding();
+    clearTimeout(v2AddressSearchTimer);
     // UGA_NEW_DEVELOPMENTS_MAIN_SEARCH_V01: source contexts keep their own grain.
     if(v2AddressSearchAbortController) v2AddressSearchAbortController.abort();
     const controller = new AbortController();
@@ -7571,6 +7610,9 @@ async function runV2AddressSearch(query){
 
 
 async function openV2AddressCandidate(candidate){
+    cancelV2AddressSearchWork();
+    clearSearchedBuilding();
+    const selectionVersion = addressSelectionVersion;
     // UGA_NEW_DEVELOPMENTS_SEARCH_ROUTE_V01
     if(window.UGA_NEW_DEVELOPMENTS?.openSearchResult(candidate)){
         hideV2AddressSearchResults();
@@ -7591,7 +7633,7 @@ async function openV2AddressCandidate(candidate){
             v2AddressProvider,
             candidate
         );
-        if(!workspace.isCurrent(ticket)) return;
+        if(selectionVersion !== addressSelectionVersion || !workspace.isCurrent(ticket)) return;
         const selection = candidate.entityType === 'lot'
             ? v2SelectionApi.createLotSelection(resolution)
             : v2SelectionApi.createBuildingSelection(resolution);
@@ -7600,16 +7642,9 @@ async function openV2AddressCandidate(candidate){
         hidePopup();
         hideV2AddressSearchResults();
 
-        const center = selection.trustedCentroid;
-        if(center){
-            map.flyTo({
-                center:[center.lng, center.lat],
-                zoom:17,
-                essential:true
-            });
-        }
-
         const label = selection.displayLabelEn || selection.displayLabelZh || selection.buildingCsuid || selection.lotCsuid;
+        const isBuilding = selection.selectionType === 'building';
+        const center = selection.trustedCentroid;
         setV2AddressSearchStatus(
             `Selected ${label}`,
             'selected'
@@ -7625,7 +7660,22 @@ async function openV2AddressCandidate(candidate){
         ){
             setPanelMinimized(true);
         }
+
+        if(center){
+            if(isBuilding) markSearchedBuilding(center,label);
+            const camera = {
+                center:[center.lng,center.lat],
+                zoom:isBuilding ? 16 : 17,
+                offset:isBuilding ? searchedBuildingOffset() : [0,0]
+            };
+            if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+                map.easeTo({...camera,duration:0});
+            }else{
+                map.flyTo(camera);
+            }
+        }
     }catch(error){
+        if(selectionVersion !== addressSelectionVersion || !workspace.isCurrent(ticket)) return;
         console.error('[UGA V2] Entity resolution failed.', error);
         setV2AddressSearchStatus(
             'The selected Building or Lot could not be resolved through the current search provider.',
@@ -7729,6 +7779,8 @@ v2AddressSearchInput?.addEventListener('focus',() => {
 });
 
 v2AddressSearchInput?.addEventListener('input',event => {
+    clearSearchedBuilding();
+    hideV2AddressSearchResults();
     cancelV2AddressSearchWork();
     userHasInteracted = true;
 
@@ -12751,7 +12803,10 @@ updateStatus();
     function activateStart(key){
         openPanelShell();
         if(key === 'search'){
-            if(MOBILE_QUERY.matches) $('#panel')?.classList.add('panel-minimized');
+            if(MOBILE_QUERY.matches){
+                $('#panel')?.classList.add('panel-minimized');
+                setV2AddressSearchExpanded(true);
+            }
             const input = $('#v2AddressSearchInput');
             input?.focus({preventScroll:true});
             input?.select?.();
@@ -12774,6 +12829,9 @@ updateStatus();
                 if(toggle?.getAttribute('aria-expanded') !== 'true') toggle?.click();
                 revealRailPanel(section);
             }
+        } else if(key === 'climate'){
+            if(MOBILE_QUERY.matches) mobileSelect('climate');
+            else activateDesktopSection($('#climateSection'));
         } else if(key === 'market-sources'){
             if(MOBILE_QUERY.matches) mobileSelect('market');
             else activateDesktopSection($('#marketSection'));
@@ -12811,14 +12869,14 @@ updateStatus();
             const choice = event.target.closest('[data-uga-start]');
             if(!choice) return;
             closeWelcome();
+            const key = choice.dataset.ugaStart;
+            activateStart(key);
+            if(key === 'search') return;
             requestAnimationFrame(() => {
-                const key = choice.dataset.ugaStart;
-                activateStart(key);
-                if(key === 'search') return;
                 if(MOBILE_QUERY.matches){
                     $('.mobile-sheet-tab[aria-selected="true"]')?.focus({preventScroll:true});
                 }else{
-                    const sections = {analysis:'analysisSection', fabric:'fabricSection', 'market-sources':'marketSection', mobility:'ugMobilityCitywideSection'};
+                    const sections = {climate:'climateSection', demographics:'demographicsSection', analysis:'analysisSection', fabric:'fabricSection', 'market-sources':'marketSection', mobility:'ugMobilityCitywideSection'};
                     const section = document.getElementById(sections[key]);
                     nativePanelToggle(section)?.focus({preventScroll:true});
                 }

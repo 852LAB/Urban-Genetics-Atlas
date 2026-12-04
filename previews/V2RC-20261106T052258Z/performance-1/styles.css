@@ -11451,3 +11451,88 @@ and (orientation:landscape){
 #publicationProgress:not([hidden]) {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 14px;background:#eaf2f0;color:#274a44;font:600 .84rem/1.4 system-ui;}
 #publicationProgress button {font:inherit;color:inherit;cursor:pointer;background:white;border:1px solid #9db3ad;border-radius:5px;padding:3px 8px;}
 .publication-stage {position:fixed;left:-2400px;top:0;width:1024px;height:900px;border:0;visibility:hidden;pointer-events:none;}
+
+/* Harbour opening. The header and entry controls stay in the native Atlas dialog. */
+#welcomeOverlay {z-index:10010;background:rgba(39,54,69,.13);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+#welcomePanel.welcome-panel {box-sizing:border-box;display:flex;flex-direction:column;width:min(1050px,88vw)!important;max-width:1050px!important;max-height:min(87dvh,875px)!important;padding:0!important;overflow:hidden;border:1px solid #ffffffd9;border-radius:24px!important;background:#f8fafbf5;color:#253446;box-shadow:0 22px 90px #20304438}
+#welcomePanel .welcome-header,#welcomePanel .welcome-footer {box-sizing:border-box;flex:none;align-items:center;padding:13px 24px;margin:0;background:#ffffffa8}
+#welcomePanel .welcome-header {border-bottom:1px solid #d8e0e5}
+#welcomePanel .welcome-footer {border-top:1px solid #d8e0e5;justify-content:space-between}
+#welcomePanel .welcome-brand img {width:38px;height:38px}
+#welcomePanel .welcome-title {font-size:21px!important;line-height:1.05;letter-spacing:-.05em}
+#welcomePanel .welcome-subtitle {display:block;font-size:11px}
+#welcomePanel .welcome-close-button {border-radius:12px;padding:10px 18px;background:#22394b;color:white;font-size:13px}
+#welcomePanel .welcome-close {width:34px;height:34px;min-width:34px;border-radius:12px}
+#welcomePanel #welcomeHarbour {flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:18px 24px 13px}
+#welcomeHarbour * {box-sizing:border-box}
+#welcomeHarbour [hidden] {display:none!important}
+#welcomeHarbour :is(button,summary,input):focus-visible {outline:2px solid #246a71;outline-offset:2px}
+#welcomeHarbour button {font:inherit;cursor:pointer;color:inherit}
+#welcomeHarbour p {font:inherit;color:#536272;margin:6px 0;line-height:1.48}
+.harbour-spread {display:grid;grid-template-columns:minmax(0,.84fr) minmax(0,1.16fr);grid-template-areas:'intro figure' 'editor figure';align-items:center;gap:12px 26px}
+.harbour-intro {grid-area:intro;align-self:end}
+#welcomeHarbour h1 {font-size:clamp(38px,4.05vw,58px);line-height:.98;letter-spacing:-.063em;font-weight:650;margin:4px 0 14px}
+.harbour-intro h1 em {font-style:normal;display:block;color:#486970}
+#welcomeHarbour .harbour-lead {font-size:clamp(15px,1.3vw,18px);font-weight:550;color:#354755;line-height:1.32;max-width:35ch}
+#welcomeHarbour .harbour-intro>p:not(.harbour-lead) {font-size:13px;max-width:45ch}
+.harbour-actions,.harbour-questions>div,.zonefilters {display:flex;flex-wrap:wrap;gap:6px}
+.harbour-actions {margin-top:12px}
+#welcomeHarbour :is(.harbour-actions,.harbour-questions) button {display:inline-flex;align-items:center;gap:7px;border:1px solid #d0dade;border-radius:10px;background:#fff;font-size:12px;font-weight:550;padding:8px 10px;min-height:36px;text-align:left}
+#welcomeHarbour .harbour-actions button:first-child {color:#224c55;border-color:#abc4c7;background:#eff6f5}
+#welcomeHarbour button:is(:hover,:focus-visible) {border-color:#829da3}
+#welcomeHarbour [data-uga-start] :is(img,svg) {width:18px;height:18px;object-fit:contain}
+#welcomeHarbour .editor {grid-area:editor;align-self:start;min-height:142px;padding:13px 14px;border-top:1px solid #cbd6da;background:#eef2f4;border-radius:13px}
+#welcomeHarbour :is(.editor,.harbour-questions) h2 {font-size:15px;font-weight:650;letter-spacing:-.02em;margin:0 0 7px}
+#welcomeHarbour :is(.tabs,.seg) {display:flex;flex-wrap:wrap;gap:3px}
+#welcomeHarbour :is(.tabs,.seg,.zonefilters) button {background:none;border:1px solid transparent;border-radius:8px;padding:4px 6px;font-size:12px;min-height:26px}
+#welcomeHarbour :is(.tabs,.seg,.zonefilters) [aria-pressed=true] {background:#fff;border-color:#b4c5cb;color:#193d49;font-weight:600}
+#welcomeHarbour .editor p,#welcomeHarbour .editor small {font-size:12px;line-height:1.45}
+#welcomeHarbour .zonefilters {gap:0 2px}
+#welcomeHarbour .zonefilters button {display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:3px}
+#welcomeHarbour .zonefilters i,#welcomeHarbour .key i {width:9px;height:9px;display:inline-block;border-radius:3px}
+#welcomeHarbour .time {display:flex;align-items:center;gap:5px;font-size:12px}
+#welcomeHarbour .time input {min-width:60px;flex:1;accent-color:#496d71}
+#welcomeHarbour .ramp {display:inline-block;width:65px;height:6px;background:linear-gradient(90deg,#f7e5d7,#e99175,#672536);border-radius:4px}
+.harbour-figure {grid-area:figure;min-width:0;align-self:stretch}
+#welcomeHarbour figure {display:flex;flex-direction:column;justify-content:space-between;margin:0;height:100%;padding:13px 14px 10px;border:1px solid #d1dce2;border-radius:17px;background:linear-gradient(155deg,#fff,#f2f6f7);box-shadow:0 2px 9px #40505a08}
+#welcomeHarbour .fighead,#welcomeHarbour .figfoot {display:flex;align-items:center;justify-content:space-between;gap:9px}
+#welcomeHarbour .fighead h2 {font-size:clamp(16px,1.4vw,20px);letter-spacing:-.035em;line-height:1.12;margin:0}
+#welcomeHarbour .fighead small,#welcomeHarbour .figfoot {font-size:11px;color:#566977}
+#welcomeHarbour .soft {flex:none;background:#ffffffc9;border:1px solid #cbd7dd;border-radius:8px;padding:5px 8px;font-size:11px;min-height:29px}
+#welcomeHarbour .graphic {display:block;width:100%;height:clamp(250px,37dvh,360px);margin:2px auto}
+#welcomeHarbour .guides {stroke:#aebdc4;fill:none;stroke-dasharray:3 5}
+#welcomeHarbour .leader {stroke:#84959e;fill:none}
+#welcomeHarbour .sectionlabel {font-size:17px;font-weight:650;fill:#425561}
+#welcomeHarbour .plane {transition:transform 950ms cubic-bezier(.25,.65,.22,1)}
+#welcomeHarbour .dataLayer {transition:opacity .34s}
+#welcomeHarbour .trace {opacity:0;pointer-events:none}
+#welcomeHarbour .tracking .trace {opacity:1}
+#welcomeHarbour .trace circle {stroke:white;stroke-width:2;fill:#1c5860}
+#welcomeHarbour .trace path {stroke:#306b74;fill:none;stroke-dasharray:4 4}
+#welcomeHarbour .trace text {fill:#154853;stroke:#fff;stroke-width:4;paint-order:stroke;font-size:17px;font-weight:650}
+.harbour-questions {margin:15px 0 8px}
+#welcomeHarbour .harbour-questions button {font-size:11px;padding:5px 8px;min-height:32px}
+.harbour-notes {font-size:11px;color:#586775}
+.harbour-notes summary {cursor:pointer;width:fit-content}
+.harbour-notes .key {display:flex;gap:4px 12px;flex-wrap:wrap}
+.harbour-notes .key i {margin-right:4px}
+.searched-building-pin {pointer-events:none;z-index:2;width:32px;height:40px;filter:drop-shadow(0 1px 3px rgba(12,27,38,.55))}
+@media(max-width:760px){
+  #welcomePanel.welcome-panel {width:calc(100dvw - 26px)!important;max-height:calc(100dvh - 38px)!important;border-radius:19px!important}
+  #welcomePanel .welcome-header,#welcomePanel .welcome-footer {padding:9px 14px}
+  #welcomePanel #welcomeHarbour {padding:11px 14px}
+  .harbour-spread {grid-template-columns:minmax(0,1fr);grid-template-areas:'intro' 'figure' 'editor';gap:12px}
+  #welcomeHarbour h1 {font-size:clamp(32px,6vw,44px);margin:0 0 6px}
+  .harbour-intro h1 em {display:inline}
+  #welcomeHarbour .harbour-lead {max-width:none;font-size:15px}
+  #welcomeHarbour .harbour-intro>p:not(.harbour-lead) {font-size:12px}
+  .harbour-actions {margin-top:7px}
+  #welcomeHarbour .graphic {height:auto;max-height:320px}
+  #welcomeHarbour .editor {min-height:0}
+  #welcomeHarbour .fighead h2 {font-size:16px}
+  #welcomeHarbour .fighead small {font-size:10px}
+  #welcomeHarbour .figfoot {align-items:flex-start}
+}
+@media(prefers-reduced-motion:reduce){
+  #welcomeOverlay,#welcomePanel,#welcomeHarbour * {animation:none!important;transition:none!important}
+}
