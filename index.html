@@ -27,7 +27,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
     <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.9.0/dist/maplibre-gl.css" rel="stylesheet">
-    <link href="styles.css?v=harbour-1" rel="stylesheet">
+    <link href="styles.css?v=mtr-geography-1" rel="stylesheet">
     <link href="site/market-data.css" rel="stylesheet">
 <!-- UGA_SRPE_CSS_V01 -->
 <link rel="stylesheet" href="site/market-srpe/v0.1/srpe-registers.css?v=stage7c-20261108">
@@ -1259,7 +1259,7 @@ FABRIC BODY
                         data-module="mtrModule"
                         aria-expanded="false"
                     >
-                        <span>MTR Network</span>
+                        <span>MTR lines, stations and exits</span>
                     </button>
 
                 </div>
@@ -1280,8 +1280,7 @@ FABRIC BODY
                 <div class="fabric-module-content">
 
                     <div class="fabric-module-description">
-                        Shows the existing MTR network and the planned
-                        Northern Link.
+                        Mapped stations and rail lines, including the dashed planned Northern Link. Zoom in for station venues and labelled access points. Select a feature for its source.
                     </div>
 
                     <!-- MTR colour mode -->
@@ -1791,6 +1790,11 @@ FABRIC BODY
         Hong Kong SAR · Connecting place evidence…
     </div>
 
+    <div id="mtrGeographyCredit" hidden>
+        <a href="https://tools.csdi.gov.hk/csdi-webpage/doc/TNC" target="_blank" rel="noopener"><img src="site/mtr-geography/v1/landsd.jpg" alt="Lands Department">Map from Lands Department</a>
+        <small>© HKSAR Government · LandsD / MTR Corporation · CSDI Portal · DATA.GOV.HK</small>
+        <output aria-live="polite"></output>
+    </div>
     <div id="copyright">
     © 852LAB · All rights reserved
 </div>
@@ -1866,7 +1870,7 @@ FABRIC BODY
     <script src="site/v2-address-search.js"></script>
     <script src="site/v2-entity-provider.js?v=4"></script>
     <script src="site/v2-entity-binding.js?v=workspace-2"></script>
-    <script src="site/shared-view.js?v=share-6"></script>
+    <script src="site/shared-view.js?v=mtr-geography-1"></script>
     <script defer src="site/publication/vendor/vector-reader.js"></script>
     <script src="site/publication/locator.js?v=radials-1"></script>
     <link rel="stylesheet" href="site/mobility-reader/v0.4/experience.css?v=place-review-2">
@@ -1875,7 +1879,8 @@ FABRIC BODY
     <script src="site/publication/report.js?v=workspace-2"></script>
     <script src="site/workspace.js?v=3"></script>
     <script src="site/connected-entities.js?v=1"></script>
-    <script src="atlas.js?v=place-review-2"></script>
+    <script src="site/mtr-geography/map.js?v=1"></script>
+    <script src="atlas.js?v=mtr-geography-1"></script>
     <script src="site/v2-climate-map.js?v=hosted-overlays-20261119-v2"></script>
     <script src="site/v2-native-demographics.js?v=workspace-2"></script>
     <script src="site/market-data.js"></script>

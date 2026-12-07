@@ -2596,6 +2596,7 @@ fabricSectionToggle.addEventListener(
 // -----------------------------------------------------
 
 function setLayerVisibility(layerId, visible){
+    if(layerId === 'mtr' && document.getElementById('mobilityMtrGeography')?.checked) visible = true;
 
     if(!map.getLayer(layerId)){
         return;
@@ -9074,10 +9075,54 @@ function showMobilityPlacePopup(hit, point, lngLat){
 // UNIFIED MAP CLICK HANDLER
 // =====================================================
 
-map.on(
-    'click',
-    (e) => {
+const mtrGeography = window.createMtrGeography(map);
+function inspectMtr(records, point, inspectPlace) {
+    ++v2PopupRenderToken;
+    const section = document.createElement('section');
+    section.className = 'v2-popup';
+    section.dataset.mtrInspection = '';
+    const types = {access:'Station access point',station:'Station location',venue:'Station venue outline',line:'Rail line'};
+    for (const [i, p] of records.entries()) {
+        const details = document.createElement('details');
+        details.open = i === 0;
+        const heading = document.createElement('summary');
+        heading.textContent = types[p.kind] + ' · ' + (p.name || 'Unlabelled');
+        const source = document.createElement('p');
+        if (p.kind === 'line') {
+            source.textContent = p.key === 'NOL' ? 'Planned Northern Link · 852LAB rail line layer' : '852LAB rail line layer · ' + p.key;
+        } else if (p.kind === 'venue') {
+            source.textContent = p.zh + ' · Lands Department 3D Indoor MTR Station Map · Venue ' + p.key + ' · Checked 7 Dec 2026';
+        } else {
+            source.textContent = p.zh + ' · Lands Department iGeoCom · GEONAMEID ' + p.key +
+                ' · November 2026 edition' + (p.revision ? ' · Record revised ' + p.revision : '');
+        }
+        details.append(heading,source);
+        section.append(details);
+    }
+    const placeButton = document.createElement('button');
+    placeButton.type = 'button';
+    placeButton.textContent = 'Inspect underlying map';
+    placeButton.onclick = () => {
+        hidePopup();
+        section.remove();
+        inspectPlace();
+    };
+    section.append(placeButton);
+    popup.replaceChildren(section);
+    positionPopup(point);
+}
 
+
+map.on('click', e => {
+    const records = mtrGeography.inspect(e.point);
+    if (records.length) {
+        inspectMtr(records,e.point,()=>inspectUnderlyingMap(e));
+        return;
+    }
+    inspectUnderlyingMap(e);
+});
+
+function inspectUnderlyingMap(e) {
         const atlasFeatures =
             map.queryRenderedFeatures(
                 e.point,
@@ -9148,8 +9193,7 @@ map.on(
             ++v2PopupRenderToken;hidePopup();previewMapSelection(null);
         }
 
-    }
-);
+}
 
 
 // =====================================================

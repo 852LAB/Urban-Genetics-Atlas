@@ -14,7 +14,8 @@
     ...data('ma-source ma-basis'),...ids('demographicsToggle demographicsTheme'),'[data-uga-demo-opacity]',
     ...ids('climateToggle climateTheme climateScenario climateOpacity ugCitywideView ugCitywideBand ugCitywideTime ugCitywideFamily'),
     ...data('ugsp-map-mode ugsp-map-distance ugsp-map-time ugsp-road-reading ugsp-road-time ugc-signature-reading ugc-signature-focus ugc-signature-mode ugc-signature-minutes visible opacity').map(s=>city+s),
-    ...['0','1'].map(i=>city+'[data-legend-bound="'+i+'"]')
+    ...['0','1'].map(i=>city+'[data-legend-bound="'+i+'"]'),
+    '#mobilityMtrGeography'
   ];
   const modes=['all','walk','main','light','car','taxi'];
   const recordTypes=['hex','building','lot'], sources=['public-housing','private-resale','new-development'];

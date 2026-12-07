@@ -11550,3 +11550,11 @@ and (orientation:landscape){
 }
 
 #atlasShareDialog .share-choices{flex-wrap:wrap}#atlasShareDialog details{margin-top:12px}#shareInvitation{font-weight:600;margin-bottom:2px}#shareInvitation+p{margin-top:0}#shareLinkText{box-sizing:border-box}
+
+#mtrGeographyCredit:not([hidden]) {position:absolute;bottom:30px;right:8px;z-index:4;background:#fffffff0;color:#263739;border-radius:4px;padding:3px 6px;max-width:min(245px,54vw);font:10px/1.25 Arial,sans-serif}
+#mtrGeographyCredit a {display:flex;align-items:center;gap:4px;color:inherit}
+#mtrGeographyCredit img {width:20px;height:20px}
+#mtrGeographyCredit small,#mtrGeographyCredit output {display:block}
+[data-mtr-inspection] details {margin-bottom:6px;overflow-wrap:anywhere}
+[data-mtr-inspection] summary {cursor:pointer;font-weight:600}
+[data-mtr-inspection] p {font-size:.85em}
