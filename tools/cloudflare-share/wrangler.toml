@@ -1,0 +1,15 @@
+name = "852lab-share"
+main = "worker.mjs"
+compatibility_date = "2026-01-01"
+
+[vars]
+ATLAS_URL = "https://852lab.github.io/Urban-Genetics-Atlas/"
+
+[[kv_namespaces]]
+binding = "SHARES"
+
+
+[[ratelimits]]
+name = "CREATES"
+namespace_id = "85201"
+simple = { limit = 30, period = 60 }

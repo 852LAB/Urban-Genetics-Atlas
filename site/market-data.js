@@ -6,10 +6,9 @@ const MARKET_EXPOSURE_VERSION = 'market-exposure-v2.0';
 const MARKET_TRANSACTION_VERSION = 'market-transaction-v1.0';
 const MARKET_TRANSACTION_EXPOSURE_VERSION = 'market-transaction-exposure-v1.0';
 const MARKET_R2_BASE = 'https://pub-c831f6efbc4341068a1653dcf6c592b9.r2.dev';
-const MARKET_LOCAL_URL = 'https://pub-c831f6efbc4341068a1653dcf6c592b9.r2.dev/v2/entity-market-demographics/v0.1/market/v0.1/market-context.json';
+const MARKET_LOCAL_URL = 'https://pub-c831f6efbc4341068a1653dcf6c592b9.r2.dev/releases/V2RC-20261106T052258Z/v2/entity-market-demographics/v0.1/market/v0.1/market-context.json';
 const MARKET_LEGACY_LOCAL_URL = './data/market/site/market-context.json';
-const MARKET_REMOTE_URL = `${MARKET_R2_BASE}/market/latest/market-context.json`;
-
+const MARKET_REMOTE_URL = MARKET_LOCAL_URL;
 let marketContext = null;
 let marketContextUrl = null;
 let selectedMarketFeature = null;
@@ -35,7 +34,7 @@ function marketTrendArrow(v){ const n=Number(v); if(!Number.isFinite(n) || Math.
 function marketTrendClass(v){ const n=Number(v); if(!Number.isFinite(n) || Math.abs(n)<0.25)return 'market-trend-flat'; return n>0?'market-trend-up':'market-trend-down'; }
 function marketMomentumTrend(a){ const vals=[Number(a?.price_trend_12m_pct),Number(a?.rent_trend_12m_pct)].filter(Number.isFinite); return vals.length?vals.reduce((x,y)=>x+y,0)/vals.length:null; }
 function marketScore(v){ const n=Number(v); return Number.isFinite(n)?`${Math.round(marketClamp(n)*100)}/100`:'—'; }
-function marketExposureLabel(v){ const n=Number(v); if(!Number.isFinite(n))return 'Unassessed'; if(n>=0.578715)return 'Very high'; if(n>=0.540181)return 'High'; if(n>=0.465686)return 'Higher'; if(n>=0.363558)return 'Mid-range'; return 'Lower'; }
+function marketExposureLabel(v){ return typeof v==='number'&&Number.isFinite(v)?Math.round(marketClamp(v)*100)+'/100 overlap · fixed scale':'Unassessed'; }
 function marketIsLocal(){ return location.protocol==='file:' || ['localhost','127.0.0.1','::1'].includes(location.hostname); }
 
 function marketRefreshExposureTheme(){
@@ -46,7 +45,7 @@ function marketRefreshExposureTheme(){
 }
 
 async function marketFetch(){
-    const urls=marketIsLocal()?[MARKET_LOCAL_URL,MARKET_LEGACY_LOCAL_URL,MARKET_REMOTE_URL]:[MARKET_LOCAL_URL,MARKET_REMOTE_URL]; let lastError=null;
+    const urls=marketIsLocal()?[MARKET_LOCAL_URL,MARKET_LEGACY_LOCAL_URL,MARKET_REMOTE_URL]:[MARKET_REMOTE_URL,MARKET_LOCAL_URL]; let lastError=null;
     for(const url of urls){
         try{
             const r=await fetch(url,{cache:'no-store'}); if(!r.ok) throw new Error(`${r.status} ${r.statusText}`);
@@ -79,7 +78,7 @@ function marketSetStatus(html,state='ready'){
 function marketRenderSnapshot(){
     const el=document.getElementById('marketSnapshotPanel');
     if(!el || !marketContext)return;
-    const regions=marketContext.analytics?.regions||{};
+    const regions=(window.UGA_MARKET_CURRENT_ANALYTICS||marketContext.analytics)?.regions||{};
     const rows=[
         ['Hong Kong','Hong Kong Island'],
         ['Kowloon','Kowloon'],
@@ -120,7 +119,7 @@ function marketExposureFor(feature,analytics){
     };
 }
 function marketTransactionForDistrict(district){
-    const activity=marketContext?.analytics?.transaction_activity;
+    const activity=(window.UGA_MARKET_CURRENT_ANALYTICS||marketContext?.analytics)?.transaction_activity;
     if(!activity || !district)return null;
     const cleaned=marketCleanDistrict(district);
     const sourceGeography=activity.had_to_source?.[cleaned];
@@ -130,8 +129,8 @@ function marketTransactionForDistrict(district){
     return {source_geography:sourceGeography,source_label:sourceGeography, ...a};
 }
 function marketTransactionExposureFor(transaction,exposure){
-    const pulse=Number(transaction?.transaction_pulse);
-    const local=Number(exposure?.local_opportunity);
+    const pulse=transaction?.transaction_pulse;
+    const local=exposure?.local_opportunity;
     if(!Number.isFinite(pulse)||!Number.isFinite(local))return null;
     return marketClamp(pulse*local);
 }
@@ -150,14 +149,14 @@ function marketTransactionSparkline(series,trend){
 }
 function marketTransactionBlock(ctx){
     const t=ctx.transaction; if(!t)return '';
-    return `<div class="market-group market-transaction-group"><div class="market-group-title">Transaction Activity</div><div class="market-transaction-head"><div><span>Transaction Pulse</span><strong>${marketScore(t.transaction_pulse)}</strong><small>${marketEsc(t.pulse_label||'—')}</small></div><div><span>Transaction Exposure</span><strong>${marketScore(ctx.transactionExposure)}</strong><small>Pulse × local opportunity</small></div><div><span>12-month direction</span><strong class="${marketTrendClass(t.trend_12m_pct)}">${marketTrendArrow(t.trend_12m_pct)} ${marketEsc(marketFormatTrend(t.trend_12m_pct))}</strong><small>3-month average vs year ago</small></div></div><div class="market-trend-cards"><div><span>Latest ASP count</span><strong>${Number(t.latest_transactions||0).toLocaleString()}</strong></div><div><span>Latest consideration</span><strong>${marketEsc(marketFormatMoneyMillions(t.latest_consideration_m_hkd))}</strong></div><div><span>Recent 3m average</span><strong>${Number(t.recent_3m_avg||0).toLocaleString(undefined,{maximumFractionDigits:0})}</strong></div><div><span>Vs recent norm</span><strong>${Number.isFinite(Number(t.activity_ratio))?(Number(t.activity_ratio)*100).toFixed(0)+'%':'—'}</strong></div></div>${marketTransactionSparkline(t.series,t.trend_12m_pct)}<div class="market-transaction-source">Source geography: ${marketEsc(t.source_geography||'—')} · Land Registry ASP building-unit registrations.</div></div>`;
+    return `<div class="market-group market-transaction-group"><div class="market-group-title">Transaction Activity</div><div class="market-transaction-head"><div><span>Transaction Pulse</span><strong>${marketScore(t.transaction_pulse)}</strong><small>${marketEsc(t.pulse_label||'—')}</small></div><div><span>Transaction Exposure</span><strong>${marketScore(ctx.transactionExposure)}</strong><small>Pulse × local opportunity</small></div><div><span>12-month direction</span><strong class="${marketTrendClass(t.trend_12m_pct)}">${marketTrendArrow(t.trend_12m_pct)} ${marketEsc(marketFormatTrend(t.trend_12m_pct))}</strong><small>3-month average vs year ago</small></div></div><div class="market-trend-cards"><div><span>Latest ASP count</span><strong>${Number(t.latest_transactions||0).toLocaleString()}</strong></div><div><span>Latest consideration</span><strong>${marketEsc(marketFormatMoneyMillions(t.latest_consideration_m_hkd))}</strong></div><div><span>Recent 3m average</span><strong>${Number(t.recent_3m_avg||0).toLocaleString(undefined,{maximumFractionDigits:0})}</strong></div><div><span>Vs recent norm</span><strong>${Number.isFinite(Number(t.activity_ratio))?(Number(t.activity_ratio)*100).toFixed(0)+'%':'—'}</strong></div></div>${marketTransactionSparkline(t.series,t.trend_12m_pct)}<div class="market-transaction-source">Source geography: ${marketEsc(t.source_geography||'—')} · ${marketEsc(t.latest_date||'—')} · Land Registry ASP building-unit registrations.</div></div>`;
 }
 
 function marketObsFor(feature){
     if(!marketContext || !feature)return null;
     const p=feature.properties||{}; const hexId=p['Hex ID'] ?? p['Hex_ID'] ?? p['hex_id'];
     const district=marketCleanDistrict(p.had_name_en || p.HAD_EN || p['HAD_EN']); const region=marketRegionFor(district);
-    const analytics=region?(marketContext.analytics?.regions?.[region]||null):null;
+    const analytics=region?((window.UGA_MARKET_CURRENT_ANALYTICS||marketContext.analytics)?.regions?.[region]||null):null;
     const exposure=marketExposureFor(feature,analytics);
     const transaction=marketTransactionForDistrict(district);
     return {hexId,district:district||null,region,analytics,exposure,transaction,transactionExposure:marketTransactionExposureFor(transaction,exposure),
@@ -251,8 +250,8 @@ function marketAppendPopup(ctx){
     const prices=marketBySource(ctx.regionObs,'rvd_pd_price_class_monthly'); const rents=marketBySource(ctx.regionObs,'rvd_pd_rent_class_monthly'); const yields=marketBySource(ctx.territoryObs,'rvd_pd_yield_monthly'); const district=marketBySource(ctx.districtObs,'rvd_pd_stock_completions_vacancy_district');
     const classA=(xs)=>xs.find(o=>o.property_class==='A'); const vacancy=district.find(o=>o.label==='% Vacant'); const a=ctx.analytics; const e=ctx.exposure;
     const section=document.createElement('div'); section.className='ugs-section market-popup-section';
-    section.innerHTML=`<div class="ugs-section-title">MARKET LENSES & EVIDENCE</div><div class="market-popup-grid">${ctx.region?`<div><span>Region</span><strong>${marketEsc(ctx.region)}</strong></div>`:''}${ctx.district?`<div><span>District</span><strong>${marketEsc(ctx.district)}</strong></div>`:''}${a?`<div><span>Price trend · 12m</span><strong class="${marketTrendClass(a.price_trend_12m_pct)}">${marketTrendArrow(a.price_trend_12m_pct)} ${marketEsc(marketFormatTrend(a.price_trend_12m_pct))}</strong></div><div><span>Rent trend · 12m</span><strong class="${marketTrendClass(a.rent_trend_12m_pct)}">${marketTrendArrow(a.rent_trend_12m_pct)} ${marketEsc(marketFormatTrend(a.rent_trend_12m_pct))}</strong></div><div><span>Market momentum · Lens</span><strong class="${marketTrendClass(marketMomentumTrend(a))}">${marketTrendArrow(marketMomentumTrend(a))} ${marketScore(a.market_momentum)}</strong></div>`:''}${e?`<div><span>Market exposure · Lens</span><strong>${marketScore(e.market_exposure)} · ${marketEsc(marketExposureLabel(e.market_exposure))}</strong></div>`:''}${ctx.transaction?`<div><span>Transaction pulse · Lens</span><strong>${marketScore(ctx.transaction.transaction_pulse)} · ${marketEsc(ctx.transaction.pulse_label||'—')}</strong></div><div><span>Transaction exposure · Lens</span><strong>${marketScore(ctx.transactionExposure)}</strong></div><div><span>ASP transactions · Evidence</span><strong>${Number(ctx.transaction.latest_transactions||0).toLocaleString()} · ${marketEsc(ctx.transaction.source_geography||'')}</strong></div>`:''}${classA(prices)?`<div><span>Class A price · Evidence</span><strong>${marketEsc(marketFormatValue(classA(prices).value,classA(prices).unit))}</strong></div>`:''}${classA(rents)?`<div><span>Class A rent · Evidence</span><strong>${marketEsc(marketFormatValue(classA(rents).value,classA(rents).unit))}</strong></div>`:''}${classA(yields)?`<div><span>Class A yield · Evidence</span><strong>${marketEsc(marketFormatValue(classA(yields).value,classA(yields).unit))}</strong></div>`:''}${vacancy?`<div><span>District vacancy · Evidence</span><strong>${marketEsc(marketFormatValue(vacancy.value,vacancy.unit))}</strong></div>`:''}</div><div class="market-popup-note">Price, rent, yield and transaction activity retain the geography of their official source. Exposure Lenses connect those wider signals to local Development Pressure and Capacity Context; they are not property valuations, forecasts or invented 100 m observations.</div>`;
-    const target=popup.querySelector('.ugs-popup') || popup;
+    section.innerHTML=`<div class="ugs-section-title">Market Context</div><div class="market-popup-grid">${ctx.region?`<div><span>Region</span><strong>${marketEsc(ctx.region)}</strong></div>`:''}${ctx.district?`<div><span>District</span><strong>${marketEsc(ctx.district)}</strong></div>`:''}${a?`<div><span>Price trend · 12m</span><strong class="${marketTrendClass(a.price_trend_12m_pct)}">${marketTrendArrow(a.price_trend_12m_pct)} ${marketEsc(marketFormatTrend(a.price_trend_12m_pct))}</strong></div><div><span>Rent trend · 12m</span><strong class="${marketTrendClass(a.rent_trend_12m_pct)}">${marketTrendArrow(a.rent_trend_12m_pct)} ${marketEsc(marketFormatTrend(a.rent_trend_12m_pct))}</strong></div><div><span>Market momentum · Lens</span><strong class="${marketTrendClass(marketMomentumTrend(a))}">${marketTrendArrow(marketMomentumTrend(a))} ${marketScore(a.market_momentum)}</strong></div>`:''}${e?`<div><span>Market exposure · Lens</span><strong>${marketScore(e.market_exposure)} · ${marketEsc(marketExposureLabel(e.market_exposure))}</strong></div>`:''}${ctx.transaction?`<div><span>Transaction pulse · Lens</span><strong>${marketScore(ctx.transaction.transaction_pulse)} · ${marketEsc(ctx.transaction.pulse_label||'—')}</strong></div><div><span>Transaction exposure · Lens</span><strong>${marketScore(ctx.transactionExposure)}</strong></div><div><span>ASP transactions · Evidence</span><strong>${Number(ctx.transaction.latest_transactions||0).toLocaleString()} · ${marketEsc(ctx.transaction.source_geography||'')}</strong></div>`:''}${classA(prices)?`<div><span>Class A price · Evidence</span><strong>${marketEsc(marketFormatValue(classA(prices).value,classA(prices).unit))}</strong></div>`:''}${classA(rents)?`<div><span>Class A rent · Evidence</span><strong>${marketEsc(marketFormatValue(classA(rents).value,classA(rents).unit))}</strong></div>`:''}${classA(yields)?`<div><span>Class A yield · Evidence</span><strong>${marketEsc(marketFormatValue(classA(yields).value,classA(yields).unit))}</strong></div>`:''}${vacancy?`<div><span>District vacancy · Evidence</span><strong>${marketEsc(marketFormatValue(vacancy.value,vacancy.unit))}</strong></div>`:''}</div><div class="market-popup-note">Price, rent, yield and transaction activity retain the geography of their official source. Exposure Lenses connect those wider signals to local Development Pressure and Capacity Context; they are not property valuations, forecasts or invented 100 m observations.</div>`;
+    const target=popup.querySelector('[data-place-market],.ugs-popup') || popup;
     const methodology=target.querySelector('.ugs-methodology');
     if(methodology){
         target.insertBefore(section,methodology);

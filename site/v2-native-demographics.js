@@ -5,7 +5,7 @@
     const SOURCE='v2-census-context';
     const SURFACE_LAYER='v2-census-context-surface';
     const POINT_LAYER='v2-census-context-points';
-    const BASE='https://pub-c831f6efbc4341068a1653dcf6c592b9.r2.dev/v2/entity-market-demographics/v0.1/demographics/v0.1/v2-census-context-v0.2.pmtiles';
+    const BASE='https://pub-c831f6efbc4341068a1653dcf6c592b9.r2.dev/releases/V2RC-20261106T052258Z/v2/entity-market-demographics/v0.1/demographics/v0.1/v2-census-context-v0.2.pmtiles';
     const THEMES={
         census_under15_pct:{label:'Population aged under 15',field:'census_under15_pct',infoKey:'demographics:census_under15_pct',unit:'%',stops:[0,8,12,16,22,30],colours:['#fff7ec','#fee8c8','#fdd49e','#fdbb84','#e34a33','#8c2d04'],low:'Lower share',high:'Higher share'},
         census_age65plus_pct:{label:'Population aged 65+',field:'census_age65plus_pct',infoKey:'demographics:census_age65plus_pct',unit:'%',stops:[0,10,15,20,30,45],colours:['#fcfbfd','#efedf5','#dadaeb','#bcbddc','#756bb1','#3f007d'],low:'Lower share',high:'Higher share'},
@@ -24,7 +24,7 @@
     function colourExpression(theme){const field=['to-number',['get',theme.field]];const parts=['interpolate',['linear'],field];theme.stops.forEach((stop,index)=>parts.push(stop,theme.colours[index]));return ['case',['has',theme.field],parts,'rgba(0,0,0,0)'];}
 
     function ensureLayer(){
-        if(typeof map==='undefined'||!map) return false;
+        if(typeof map==='undefined'||!map?.getSource('atlas')) return false;
         if(!map.getSource(SOURCE)) map.addSource(SOURCE,{type:'vector',url:`pmtiles://${BASE}`,minzoom:8,maxzoom:14});
         if(!map.getLayer(SURFACE_LAYER)){
             const before=map.getLayer('hover')?'hover':undefined;
@@ -86,7 +86,7 @@
         document.getElementById('demographicsSection')?.addEventListener('input',event=>{if(event.target?.matches?.('[data-uga-demo-opacity]'))update();});
         map.on('click',POINT_LAYER,event=>{
             if(!selected()||!event.features?.[0])return;
-            root.UGA_V2_SELECTION?.clearSelection();
+            root.UGA_V2_REPORT_HOST.previewSourceContext();
             popup.innerHTML=popupHtml(event.features[0].properties||{});
             positionPopup(event.point);
             map.getCanvas().style.cursor='pointer';
@@ -96,7 +96,14 @@
         update();
     }
 
-    const boot=()=>{try{ensureLayer();bind();}catch(error){console.error('[UGA V2] Native demographics initialisation failed.',error);}};
-    if(typeof map!=='undefined'&&map){if(map.loaded())boot();else map.on('load',boot);}
+    function boot(){
+        if(typeof map==='undefined'||!map) return;
+        // atlas.js creates the selector during DOMContentLoaded. Bind the UI
+        // independently of the first map load, which may already have fired.
+        bind();
+        if(!map.getSource('atlas')) map.once('load', update);
+    }
+    if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot,{once:true});
+    else boot();
     root.UGA_V2_NATIVE_DEMOGRAPHICS=Object.freeze({version:VERSION,themes:Object.keys(THEMES),layers:Object.freeze([SURFACE_LAYER,POINT_LAYER]),update});
 })(typeof globalThis!=='undefined'?globalThis:this);

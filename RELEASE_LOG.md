@@ -664,3 +664,7 @@ Evidence-delivery and Place Overview refinement release.
 
 ## Methodology
 No analytical values, Signature calculations, demographic observations, Building/Lot/Hex relationships or provenance meanings were changed.
+
+## 7 December 2026 · Root Atlas
+
+Promotes Sharing Review 06, Place and Mobility at the project root. Existing performance-1 links forward their view fragments to the root. Cloudflare short links use the same root as their destination.

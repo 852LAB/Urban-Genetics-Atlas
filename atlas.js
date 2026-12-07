@@ -31,14 +31,6 @@ function perfMark(name){
 // PMTILES PROTOCOL
 // =====================================================
 
-const pmtilesProtocol =
-    new pmtiles.Protocol();
-
-maplibregl.addProtocol(
-    'pmtiles',
-    pmtilesProtocol.tile
-);
-
 // =====================================================
 // INITIAL VIEW
 // =====================================================
@@ -89,22 +81,31 @@ const atlasInitialZoom =
 // MAP INITIALISATION
 // =====================================================
 
-const map = new maplibregl.Map({
+const atlasBasemapStyle = 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
 
-    container:'map',
-
-    style:
-        'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json',
-
-    center:
-        atlasInitialCenter,
-
-    zoom:
-        atlasInitialZoom,
-
-    attributionControl:false
-
-});
+function createAtlasMap(){
+    try{
+        maplibregl.addProtocol('pmtiles', new pmtiles.Protocol().tile);
+        return new maplibregl.Map({
+            container:'map',
+            style:atlasBasemapStyle,
+            center:atlasInitialCenter, zoom:atlasInitialZoom, attributionControl:false
+        });
+    }catch(error){
+        const loader = document.getElementById('atlasLoader');
+        loader.setAttribute('aria-label','Map unavailable');
+        const message = /webgl/i.test(String(error.message))
+            ? 'This map needs WebGL. Open it in a browser with graphics acceleration enabled.'
+            : 'The map could not start. Check your connection and reload.';
+        document.getElementById('atlasLoaderStatus').textContent = message;
+        document.getElementById('atlasLoaderDots').hidden = true;
+        const retry = document.getElementById('atlasRetry');
+        retry.hidden = false;
+        retry.addEventListener('click', () => window.location.reload());
+        throw error;
+    }
+}
+const map = createAtlasMap();
 
 // Stable runtime handle for independent V2 domain renderers. atlas.js retains
 // ownership of the map; extension modules may register sources/layers only.
@@ -507,9 +508,6 @@ const reclamationLegend =
 const reclamationLegendGradient =
     document.getElementById('reclamationLegendGradient');
 
-const reclamationSlider =
-    document.getElementById('reclamation-year');
-
 const reclamationYearValue =
     document.getElementById('reclamation-year-value');
 
@@ -523,9 +521,6 @@ const reclamationAreaValue =
 
 const buildingAgeControls =
     document.getElementById('buildingAgeControls');
-
-const buildingAgeYear =
-    document.getElementById('building-age-year');
 
 const buildingAgeYearValue =
     document.getElementById('building-age-year-value');
@@ -594,11 +589,6 @@ const buildingHeightMax =
 const buildingHeightValue =
     document.getElementById(
         'building-height-value'
-    );
-
-const buildingHeightSliderFill =
-    document.getElementById(
-        'building-height-slider-fill'
     );
 
 
@@ -797,14 +787,14 @@ function infoEsc(value){
 }
 
 function infoNumber(value){
-    const n = Number(value);
+    const n = value == null || value === '' ? NaN : Number(value);
     return Number.isFinite(n)
         ? n.toLocaleString()
         : '—';
 }
 
 function infoPct(value, digits=1){
-    const n = Number(value);
+    const n = value == null || value === '' ? NaN : Number(value);
     return Number.isFinite(n)
         ? `${n.toFixed(digits)}%`
         : '—';
@@ -899,11 +889,8 @@ function marketSnapshotHtml(){
 }
 
 function analysisInfoPanel(theme){
-    const ugs = atlasStats?.ugs || {};
     const coverage = atlasStats?.coverage || {};
     const total = Number(atlasStats?.atlas?.totalHexes);
-    const meaningful = Number(ugs.meaningfulUrbanCount);
-
     const cov = key => coverage?.[key] || {};
 
     const fullCoverage = key => {
@@ -913,177 +900,32 @@ function analysisInfoPanel(theme){
             : 'Coverage unavailable';
     };
 
-    const meaningfulCoverage = key => {
-        const row = cov(key);
-        const count = Number(row.count);
-        if(!Number.isFinite(count) || !Number.isFinite(meaningful) || meaningful <= 0){
-            return 'Coverage unavailable';
-        }
-        return `${infoNumber(count)} of ${infoNumber(meaningful)} meaningful urban cells (${infoPct((count/meaningful)*100,1)})`;
-    };
-
     const panels = {
 
         'Urban Genetic Signature':{
             title:'Urban Genetic Signature',
             html:
                 infoRole('Lens · Descriptive','lens')
-                +
-                infoSection(
-                    'THE QUESTION',
-                    `<p>
-                        <strong>What kind of urban place is this?</strong>
-                    </p>
-                    <p>
-                        The Signature connects evidence about intensity,
-                        accessibility, height and form, change and age to identify
-                        a recognisable urban profile.
-                    </p>
-                    <p>
-                        <strong>A Signature is a recognisable combination of
-                        those characteristics.</strong>
-                    </p>
-                    <p>
-                        The individual layers tell us what is there. The
-                        Signature helps show how those things fit together.
-                    </p>`
-                )
-                +
-                infoSection(
-                    'WHAT IT CONNECTS',
-                    `<div class="atlas-info-profile">
-                        <div><strong>Intensity</strong> — how built-up the place is relative to other urban cells.</div>
-                        <div><strong>Accessibility</strong> — how strongly it connects to pedestrian, road and built MTR networks.</div>
-                        <div><strong>Height / Form</strong> — how tall and vertically built the recorded fabric is.</div>
-                        <div><strong>Change</strong> — how strong the Development Pressure signal is relative to other urban cells.</div>
-                        <div><strong>Age</strong> — how old the recorded building stock is.</div>
-                    </div>
-                    <p style="margin-top:8px;">
-                        The bars form a profile. They are <strong>not</strong>
-                        combined into a single overall score.
-                    </p>`
-                )
-                +
-                infoSection(
-                    'HOW IT IS DERIVED',
-                    `<p>
-                        The classification is rule-based. A Signature is
-                        assigned when a particular combination crosses its
-                        defining thresholds. Not every characteristic is used
-                        to assign every Signature, and Stable Fabric simply means
-                        that no other Signature-defining combination stands out.
-                    </p>`
-                )
-                +
-                infoSection(
-                    'WHAT IT SUGGESTS',
-                    `<p>
-                        Neighbouring places can share one strong characteristic
-                        but receive different Signatures because the rest of
-                        their profiles differ.
-                    </p>`
-                )
-                +
-                infoSection(
-                    'EVIDENCE & COVERAGE',
-                    `<p>
-                        <strong>${infoNumber(ugs.meaningfulUrbanCount)}</strong>
-                        cells have meaningful urban context.
-                        <strong>${infoNumber(ugs.constrainedCount)}</strong>
-                        are treated as constrained / non-urban, and
-                        <strong>${infoNumber(ugs.unassessedCount)}</strong>
-                        remain unassessed.
-                    </p>
-                    <p>
-                        Stable Fabric accounts for
-                        <strong>${infoPct(ugs.stableShare,1)}</strong> of the
-                        meaningful urban set.
-                    </p>
-                    ${
-                        Number.isFinite(Number(ugs.recentApprovalCount))
-                        ? `<p>
-                            ${infoNumber(ugs.recentApprovalCount)} meaningful
-                            urban cells record a building approval from 2021
-                            onward; ${infoNumber(ugs.recentApprovalHighChangeCount)}
-                            of those also sit in the high Change group.
-                        </p>`
-                        : ''
-                    }`
-                )
-                +
-                infoSection(
-                    'LIMITS',
-                    `<p>
-                        A Signature describes a detected urban condition. It is
-                        not a judgement of quality and does not predict
-                        redevelopment.
-                    </p>`
-                )
+                + infoSection('What kind of place is this?',
+                    `<p>A Signature describes how five characteristics occur together in a 100 m cell.</p>`)
+                + infoSection('Read the profile',
+                    `<p><strong>Intensity</strong> compares how built up the cell is. <strong>Accessibility</strong> uses the baseline network indicator. <strong>Height and form</strong> describes the vertical profile. <strong>Change</strong> is the relative Development Pressure diagnostic. <strong>Age</strong> compares the building stock.</p>`)
+                + infoSection('How a class is assigned',
+                    `<p>Eligible cells need comparable evidence for all five traits. A value of 0.75 or above counts as high. Rules run in order, starting with high Change and high Intensity (Transforming Core), then high Change and high Age (Ageing Transition). Emerging Change covers the remaining high-Change cells. Stable Fabric is the remaining complete profile after all class rules.</p>`)
+                + infoSection('Read alongside',
+                    `<p>Market records and modelled Mobility journeys give a place further context. The five-axis classification uses its original inputs. Unassessed cells have insufficient comparable evidence.</p>`)
         },
 
         'Development Pressure':{
             title:'Development Pressure',
             html:
                 infoRole('Lens · Diagnostic','lens')
-                +
-                infoSection(
-                    'THE QUESTION',
-                    `<p>
-                        <strong>Where do structural conditions and recorded
-                        development activity combine most strongly?</strong>
-                    </p>
-                    <p>
-                        It brings together building age, remaining development
-                        opportunity, physical form and recorded building approvals.
-                    </p>`
-                )
-                +
-                infoSection(
-                    'WHAT IT SUGGESTS',
-                    `<p>
-                        No single factor creates the result. Older fabric can
-                        remain relatively quiet, while places where several
-                        conditions overlap become more prominent.
-                    </p>`
-                )
-                +
-                infoSection(
-                    'EVIDENCE & COVERAGE',
-                    `<p>
-                        ${meaningfulCoverage('developmentPressure')} have enough
-                        evidence to receive a Development Pressure score.
-                    </p>`
-                )
-                +
-                infoSection(
-                    'LIMITS',
-                    `<p>
-                        Higher values mean the selected conditions combine more
-                        strongly. They do not mean redevelopment is planned,
-                        approved or imminent.
-                    </p>`
-                )
-                +
-                infoSection(
-                    'METHOD',
-                    `<ul class="atlas-info-list">
-                        <li><strong>35% — Age Stress</strong></li>
-                        <li><strong>30% — Capacity Context input</strong></li>
-                        <li><strong>20% — Form Susceptibility</strong></li>
-                        <li><strong>15% — Approval Activity</strong></li>
-                    </ul>
-                    <p>
-                        Approval Activity gives more weight to recent approvals
-                        while also recognising repeated recorded events. Each
-                        recorded approval-year entry is treated as one event.
-                    </p>
-                    <p>
-                        Missing structural inputs are omitted and the available
-                        weights are rebalanced. A blank approval history is read
-                        as zero recorded approval events in that source history,
-                        not as missing coverage.
-                    </p>`
-                )
+                + infoSection('What does a higher value mean?',
+                    `<p>Building age, physical form and recorded approval activity combine more strongly in this cell. The map shows the raw diagnostic on a 0–1 scale.</p>`)
+                + infoSection('How it is calculated',
+                    `<p><strong>40% age stress + 30% form susceptibility + 30% approval activity.</strong> Every scored cell meets the eligibility and completeness rules. Capacity is reported separately.</p>`)
+                + infoSection('How to use it',
+                    `<p>Open a place report to compare its form and age with its recorded activity. Redevelopment timing and likelihood require independent evidence.</p>`)
         },
 
         'GFA - Saturation':{
@@ -1165,177 +1007,36 @@ function analysisInfoPanel(theme){
             title:'Renewal Potential',
             html:
                 infoRole('Lens · Strategic screening','lens')
-                +
-                infoSection(
-                    'THE QUESTION',
-                    `<p>
-                        Renewal Potential is a strategic lens for established
-                        urban fabric. It asks where age, existing intensity,
-                        built-out capacity, accessibility and policy relevance
-                        combine strongly enough to make renewal worth investigating.
-                    </p>`
-                )
-                +
-                infoSection(
-                    'WHAT IT SUGGESTS',
-                    `<p>
-                        Renewal tends to favour established, relatively built-out
-                        and connected fabric. Compare it with Genesis, which asks
-                        a different question about room for new growth.
-                    </p>`
-                )
-                +
-                infoSection(
-                    'EVIDENCE & COVERAGE',
-                    `<p>
-                        ${meaningfulCoverage('renewalPotential')} receive a
-                        Renewal score. Component coverage still varies, so score
-                        strength and data support are not the same thing.
-                    </p>`
-                )
-                +
-                infoSection(
-                    'LIMITS',
-                    `<p>
-                        A higher value means a stronger combination of the
-                        selected renewal conditions. It does not mean
-                        redevelopment will occur.
-                    </p>`
-                )
-                +
-                infoSection(
-                    'METHOD',
-                    `<ul class="atlas-info-list">
-                        <li><strong>30% — Age Stress</strong></li>
-                        <li><strong>25% — Existing Intensity</strong></li>
-                        <li><strong>20% — GFA Saturation</strong></li>
-                        <li><strong>15% — Existing Accessibility</strong></li>
-                        <li><strong>10% — Renewal Policy Alignment</strong></li>
-                    </ul>
-                    <p>
-                        Policy Alignment is an explicit analytical assumption,
-                        not an observed property of the site. Missing inputs are
-                        omitted and available weights are rebalanced.
-                    </p>`
-                )
+                + infoSection('Where is renewal worth investigating?',
+                    `<p>This Lens brings together older building stock, existing built intensity and established access. A higher score identifies a stronger combination of those conditions.</p>`)
+                + infoSection('How it is calculated',
+                    `<p><strong>(30 × relative building age + 25 × built intensity + 15 × baseline accessibility) / 70.</strong> All three inputs are required. Capacity and planning information provide separate context.</p>`)
+                + infoSection('How to use it',
+                    `<p>Compare the three traits with the evidence for the selected place. The score screens places for further investigation. It estimates neither timing nor probability.</p>`)
         },
 
         'Genesis Potential':{
             title:'Genesis Potential',
             html:
                 infoRole('Lens · Strategic screening','lens')
-                +
-                infoSection(
-                    'THE QUESTION',
-                    `<p>
-                        Genesis Potential is a strategic lens for under-used or
-                        more mutable urban conditions. It asks where remaining
-                        capacity, lower existing intensity, planning flexibility
-                        and new accessibility catalysts combine more strongly.
-                    </p>`
-                )
-                +
-                infoSection(
-                    'WHAT IT SUGGESTS',
-                    `<p>
-                        Genesis is designed to highlight a different condition
-                        from Renewal: room to grow, comparatively less existing
-                        intensity and the presence of enabling conditions.
-                    </p>`
-                )
-                +
-                infoSection(
-                    'EVIDENCE & COVERAGE',
-                    `<p>
-                        ${meaningfulCoverage('genesisPotential')} receive a
-                        Genesis score. Component coverage still varies, so the
-                        model also retains a separate data-support measure.
-                    </p>`
-                )
-                +
-                infoSection(
-                    'LIMITS',
-                    `<p>
-                        A higher value means a stronger combination of the
-                        selected Genesis conditions. It does not identify a
-                        guaranteed development site or forecast what will be built.
-                    </p>`
-                )
-                +
-                infoSection(
-                    'METHOD',
-                    `<ul class="atlas-info-list">
-                        <li><strong>35% — Capacity Context input</strong></li>
-                        <li><strong>25% — Low Existing Intensity</strong></li>
-                        <li><strong>20% — Policy Flexibility</strong></li>
-                        <li><strong>20% — Planned Accessibility Additionality</strong></li>
-                    </ul>
-                    <p>
-                        Planned Accessibility Additionality counts only positive
-                        accessibility added by the planned MTR network over the
-                        built network. Policy Flexibility is an explicit analytical
-                        assumption. Missing inputs are omitted and available
-                        weights are rebalanced.
-                    </p>`
-                )
+                + infoSection('Where could planned rail access make a difference?',
+                    `<p>This Lens combines lower existing built intensity with the additional access indicated by the planned MTR network.</p>`)
+                + infoSection('How it is calculated',
+                    `<p><strong>(25 × low intensity + 20 × normalised planned-access gain) / 45.</strong> Low intensity is one minus relative built intensity. The model keeps a genuine zero gain at zero and ranks positive gains within the complete cohort. Both inputs are required.</p>`)
+                + infoSection('How to use it',
+                    `<p>Inspect planning and capacity alongside the score. A stronger signal is conditional on the network assumptions. Project approval, delivery and timing require their own evidence.</p>`)
         },
 
         'Capacity Opportunity':{
             title:'Capacity Context',
             html:
                 infoRole('Lens · Screening context','lens')
-                +
-                infoSection(
-                    'THE QUESTION',
-                    `<p>
-                        <strong>How does observed urban form compare with the
-                        supported planning-envelope context?</strong>
-                    </p>
-                    <p>
-                        Capacity Context connects recorded built form, materially
-                        intersecting Lot evidence, dominant planning context and
-                        an accepted peer comparison where those inputs are supported.
-                    </p>`
-                )
-                +
-                infoSection(
-                    'WHAT IT SUGGESTS',
-                    `<p>
-                        A stronger result means the model finds more proportional
-                        and absolute headroom relative to the supported comparison.
-                        It is useful for screening where further investigation may
-                        be warranted.
-                    </p>`
-                )
-                +
-                infoSection(
-                    'EVIDENCE & COVERAGE',
-                    `<p>
-                        ${meaningfulCoverage('capacityOpportunity')} currently have
-                        the contracted Lot, zone and peer-cohort basis required for
-                        assessment. Unassessed places remain distinct from a genuine
-                        low or zero result.
-                    </p>`
-                )
-                +
-                infoSection(
-                    'METHOD',
-                    `<p>
-                        The screening measure combines the proportion of supported
-                        capacity remaining with the absolute amount of remaining GFA.
-                        The planning-context filter can be used to inspect how each
-                        result sits within its accepted peer comparison.
-                    </p>`
-                )
-                +
-                infoSection(
-                    'LIMITS',
-                    `<p>
-                        This is not a parcel entitlement, statutory GFA statement,
-                        valuation, feasibility assessment, legal-compliance conclusion
-                        or prediction that development will occur.
-                    </p>`
-                )
+                + infoSection('How much headroom does the comparison indicate?',
+                    `<p>The map shows the midpoint of the supported capacity screening range for a cell. The evidence basis in the place report explains the comparison.</p>`)
+                + infoSection('Read the basis',
+                    `<p>The empirical route compares an observed physical ratio with the median and upper-quartile ratios of supported planning peers. Reviewed fixed-cap scopes can instead use a constructed range against the recorded cap. The midpoint lies halfway between the supported low and high estimates.</p>`)
+                + infoSection('How to use it',
+                    `<p>Read the applicable scope, assumptions and missing-evidence state before comparing places. Statutory entitlement, planning permission and feasibility each require separate evidence.</p>`)
         },
 
         'Dominant Use':{
@@ -1746,9 +1447,6 @@ function censusThemeInfoPanel(key){
 function getInfoPanel(key){
 
     if(key === 'about'){
-        const total = atlasStats?.atlas?.totalHexes;
-        const ugs = atlasStats?.ugs || {};
-
         return {
             title:'About 852LAB',
             html:
@@ -1780,13 +1478,8 @@ function getInfoPanel(key){
                 infoSection(
                     'COVERAGE & TRANSPARENCY',
                     `<p>
-                        The working Atlas currently contains
-                        <strong>${infoNumber(total)}</strong> 100 m cells.
-                        <strong>${infoNumber(ugs.meaningfulUrbanCount)}</strong>
-                        have meaningful urban planning context,
-                        <strong>${infoNumber(ugs.constrainedCount)}</strong> are
-                        treated as constrained / non-urban, and coverage of
-                        individual datasets varies.
+                        A 100 m grid connects evidence across the city. Each reading has
+                        its own coverage. Open a place report to inspect the evidence available there.
                     </p>
                     <p>
                         A blank value is not automatically treated as zero. Each
@@ -1825,9 +1518,6 @@ function getInfoPanel(key){
     }
 
     if(key === 'analysis'){
-        const total = atlasStats?.atlas?.totalHexes;
-        const ugs = atlasStats?.ugs || {};
-
         return {
             title:'Lenses',
             html:
@@ -1855,11 +1545,8 @@ function getInfoPanel(key){
                 infoSection(
                     'EVIDENCE & COVERAGE',
                     `<p>
-                        <strong>${infoNumber(total)}</strong> 100 m cells form
-                        the working spatial set. Within it,
-                        <strong>${infoNumber(ugs.meaningfulUrbanCount)}</strong>
-                        cells have meaningful urban context. The status bar shows
-                        coverage for the selected analysis.
+                        Each Lens has its own eligibility and evidence requirements.
+                        An unassessed cell has no comparable score for that reading.
                     </p>`
                 )
                 +
@@ -2500,23 +2187,57 @@ loadAtlasStats();
 // Open welcome message
 // -----------------------------------------------------
 
+let harbourOpening;
+function loadHarbourOpening(){
+    const root = document.getElementById('welcomeHarbour');
+    const figure = root.querySelector('.harbour-figure');
+    if(!harbourOpening){
+        harbourOpening = Promise.all([
+            import('./site/welcome/drawing.js'),
+            fetch('site/welcome/drawing.html').then(response => {
+                if(!response.ok) throw new Error('Drawing unavailable');
+                return response.text();
+            })
+        ]).then(([drawing, markup]) => {
+            figure.innerHTML = markup;
+            drawing.initialise(root, welcomeOverlay);
+            root.querySelector('.editor').hidden = false;
+        }).catch(() => {
+            harbourOpening = null;
+            figure.textContent = 'The harbour drawing could not be loaded. You can still explore the Atlas below.';
+        }).finally(() => figure.setAttribute('aria-busy','false'));
+    }
+}
 function showWelcome(){
 
     if(!welcomeOverlay){
         return;
     }
 
-    welcomeOverlay.classList.remove(
-        'hidden'
-    );
+    welcomeOverlay.classList.remove('hidden');
+    loadHarbourOpening();
 
     welcomeOverlay.setAttribute(
         'aria-hidden',
         'false'
     );
+    requestAnimationFrame(() => {
+        if(!welcomeOverlay.classList.contains('hidden')){
+            welcomeClose?.focus({preventScroll:true});
+        }
+    });
 
 }
 
+welcomeOverlay?.addEventListener('keydown', event => {
+    if(event.key === 'Escape'){ event.preventDefault(); closeWelcome(); return; }
+    if(event.key !== 'Tab') return;
+    const controls = Array.from(welcomeOverlay.querySelectorAll('button:not(:disabled), input:not(:disabled), summary')).filter(el => el.getClientRects().length);
+    const end = event.shiftKey ? controls[0] : controls.at(-1);
+    if(document.activeElement !== end) return;
+    event.preventDefault();
+    (event.shiftKey ? controls.at(-1) : controls[0])?.focus();
+});
 
 // -----------------------------------------------------
 // Close welcome message
@@ -2538,6 +2259,8 @@ function closeWelcome(){
     );
 
 
+    welcomeOverlay.dispatchEvent(new Event('welcomeclosed'));
+
     if(
         welcomeDontShow &&
         welcomeDontShow.checked
@@ -2550,7 +2273,8 @@ function closeWelcome(){
 
     }
 
-        armMobileBrandAfterWelcome();
+    if(welcomeOverlay.contains(document.activeElement)) document.getElementById('v2AddressSearchInput')?.focus({preventScroll:true});
+    armMobileBrandAfterWelcome();
 
 }
 
@@ -2575,7 +2299,7 @@ welcomeCloseButton?.addEventListener(
 // Show on first visit
 // -----------------------------------------------------
 
-const welcomeDismissed =
+const welcomeDismissed = window.UGA_SHARED_VIEW?.incoming ||
     localStorage.getItem(
         WELCOME_STORAGE_KEY
     );
@@ -2682,11 +2406,15 @@ function armMobileBrandAfterWelcome(){
 // First interaction removes emphasis
 // -----------------------------------------------------
 
+// Keep the share control under the pointer until its activation completes.
 document.addEventListener(
     'pointerdown',
-    shrinkMobileBrand,
+    event => {
+        if (!event.target.closest?.('#shareMap')) shrinkMobileBrand();
+    },
     { passive:true }
 );
+document.getElementById('shareMap')?.addEventListener('click', shrinkMobileBrand);
 
 document.addEventListener(
     'wheel',
@@ -3424,7 +3152,7 @@ const UGS_SIGNATURES = {
         name:'EMERGING CHANGE',
         colour:'#D89A43',
         description:
-            'Lower-intensity urban fabric with a strong change signal.'
+            'High Change in a cell outside the Transforming Core and Ageing Transition classes.'
     },
 
     AT:{
@@ -3466,7 +3194,7 @@ const UGS_SIGNATURES = {
         name:'CONSTRAINED',
         colour:'#A8ADB2',
         description:
-            'A constrained or non-urban planning context, read separately from the urban Signatures.'
+            'Reserved for a future planning-constraint classification.'
     },
 
     U:{
@@ -3599,7 +3327,7 @@ const LEGENDS = {
         title: 'Renewal Potential',
 
         description:
-            'Where do established, connected and built-out conditions combine to make renewal worth investigating?',
+            'Where do older buildings, higher built intensity and established access coincide?',
 
         gradient:
             'linear-gradient(90deg,#E0E1DE,#C9C6BB,#E2D396,#CDA44B,#BE6E40,#9D3F3C,#5C252F)',
@@ -3628,7 +3356,7 @@ const LEGENDS = {
         title: 'Genesis Potential',
 
         description:
-            'Where do remaining capacity, lower intensity and enabling conditions combine to suggest emerging growth conditions?',
+            'Where do lower built intensity and potential gains from planned rail access coincide?',
 
         gradient:
             'linear-gradient(90deg,#E0E1DE,#C9CEC8,#B4DAB8,#60B280,#26937B,#087071,#00484C)',
@@ -3844,12 +3572,12 @@ const LEGENDS = {
 Object.assign(LEGENDS,{
     'Capacity Opportunity':{
         title:'Capacity Context',
-        description:'How does observed form compare with the supported planning-envelope context? This screening Lens is shown only where the contracted evidence basis is supported.',
+        description:'How much headroom does the supported peer or planning-scope comparison indicate?',
         gradient:'linear-gradient(90deg,#E0E1DE,#D6D4DA,#D6CCE8,#7655B6,#2D174F)',
         interpretation:`
             <div class='legend-item'><strong>Lower</strong> — Less modelled opportunity within the supported screening context.</div>
             <div class='legend-item'><strong>Higher</strong> — More modelled opportunity within the supported screening context.</div>
-            <div class='legend-item'><strong>Unassessed</strong> — The contracted Lot, zone or peer-cohort evidence basis is not sufficient.</div>
+            <div class='legend-item'><strong>Unassessed</strong> — The comparison lacks the required evidence.</div>
             <div class='legend-item'>This is not entitlement, permission, feasibility or a legal-compliance conclusion.</div>
         `
     },
@@ -4809,7 +4537,7 @@ function colourExpression(){
         ];
 
         // Market Exposure v2 uses the rebuilt local analysis.
-        // Development Pressure v2 and Capacity Opportunity are both 0–1.
+        // development_pressure_raw_01 and Capacity Opportunity are both 0–1.
         // Capacity Opportunity combines proportional latent capacity with
         // the ranked absolute amount of remaining GFA.
 
@@ -5778,35 +5506,20 @@ function stopAtlasLoaderDots(){
 // Wait for MapLibre to settle
 // -----------------------------------------------------
 
-function waitForMapIdle(){
-
-    return new Promise(
-        resolve => {
-
-            if(
-                map.loaded() &&
-                map.areTilesLoaded()
-            ){
-
-                requestAnimationFrame(
-                    resolve
-                );
-
-                return;
-
-            }
-
-
-            map.once(
-                'idle',
-                resolve
-            );
-
-        }
-    );
-
+function waitForMapIdle(maxWaitMs){
+    if(map.loaded() && map.areTilesLoaded()) return Promise.resolve(true);
+    return new Promise(resolve => {
+        let timer;
+        const finish = settled => {
+            clearTimeout(timer);
+            map.off('idle', onIdle);
+            resolve(settled);
+        };
+        const onIdle = () => finish(true);
+        map.on('idle', onIdle);
+        if(maxWaitMs) timer = setTimeout(() => finish(false), maxWaitMs);
+    });
 }
-
 
 // -----------------------------------------------------
 // Warm individual zoom level
@@ -5887,83 +5600,18 @@ async function initialiseAtlas(){
 
 
     try {
-
-            // -------------------------------------------------
-        // Phase 1 — Initial map settlement
-        // -------------------------------------------------
-
-        setAtlasLoaderStatus(
-            'Loading core map'
-        );
-
-
-        await waitForMapIdle();
-
-
-        perfMark(
-            'Initial map settled'
-        );
-
-
-        // -------------------------------------------------
-        // Phase 2 — Warm immediately useful zoom levels
-        // -------------------------------------------------
-
-        await warmMapZoom(
-            11,
-            'Preparing urban analysis',
-            1200
-        );
-
-
-        await warmMapZoom(
-            12,
-            'Preparing urban fabric',
-            1200
-        );
-
-
-        perfMark(
-            'Blocking warm-up completed'
-        );
-
-
-        // -------------------------------------------------
-        // Restore opening view
-        // -------------------------------------------------
-
-        map.jumpTo({
-
-            center:
-                originalCenter,
-
-            zoom:
-                originalZoom
-
-        });
-
-
-        // -------------------------------------------------
-        // Wait for opening view to settle
-        // -------------------------------------------------
-
-        await waitForMapIdle();
-
-
-        perfMark(
-            'Opening view restored'
-        );
-
-
-    // -------------------------------------------------
-// Atlas is now interactive
-// -------------------------------------------------
-
-setAtlasLoaderStatus(
-    'Atlas ready'
-);
-
-
+        setAtlasLoaderStatus('Loading core map');
+        // Optional tile warming must not hold the search and reports behind an overlay.
+        let settled = await waitForMapIdle(6000);
+        if(settled){
+            perfMark('Initial map settled');
+            await warmMapZoom(11, 'Preparing urban analysis', 1200);
+            await warmMapZoom(12, 'Preparing urban fabric', 1200);
+            perfMark('Blocking warm-up completed');
+            map.jumpTo({center:originalCenter, zoom:originalZoom});
+            settled = await waitForMapIdle(3000);
+        }
+        setAtlasLoaderStatus(settled ? 'Atlas ready' : 'Opening Atlas controls');
 await new Promise(
     resolve =>
         setTimeout(
@@ -6262,7 +5910,7 @@ async function warmBackgroundZooms(){
 // -----------------------------------------------------
 
 const BUILDING_AGE_HERITAGE_SUMMARY_URL =
-    'https://pub-c831f6efbc4341068a1653dcf6c592b9.r2.dev/v2/fabric/building-age-heritage/v0.1/building-age-heritage-summary-v0.1.json';
+    'https://pub-c831f6efbc4341068a1653dcf6c592b9.r2.dev/releases/V2RC-20261106T052258Z/v2/fabric/building-age-heritage/v0.1/building-age-heritage-summary-v0.1.json';
 
 let buildingAgeHeritageSummaryPromise = null;
 let buildingAgeHeritageSummary = null;
@@ -6298,7 +5946,6 @@ function ensureBuildingAgeHeritageData(){
             }
 
             buildingAgeHeritageSummary = data;
-            buildingAgeYearsCache = null;
 
             perfMark('Building Age / Heritage summary loaded');
 
@@ -6387,7 +6034,7 @@ map.on('load', () => {
 
     map.addSource('buildingAge',{
         type:'vector',
-        url:'pmtiles://https://pub-c831f6efbc4341068a1653dcf6c592b9.r2.dev/v2/fabric/building-age-heritage/v0.1/building-age-heritage-v0.1.pmtiles'
+        url:'pmtiles://https://pub-c831f6efbc4341068a1653dcf6c592b9.r2.dev/releases/V2RC-20261106T052258Z/v2/fabric/building-age-heritage/v0.1/building-age-heritage-v0.1.pmtiles'
     });
 
 perfMark('All data sources added');
@@ -7132,45 +6779,23 @@ perfMark('All sources registered');
 // =====================================================
 // V2 SELECTED PLACE HIGHLIGHT
 // =====================================================
-// Persistent selection is separate from transient hover. Stage 03 selects
-// only a Hex; Building geometry/highlighting will be added only when an
-// authoritative Building relationship is connected.
+    map.addLayer({id:'v2-place-hit',type:'fill',source:'atlas','source-layer':ATLAS_SOURCE_LAYER,
+        paint:{'fill-opacity':0,'fill-outline-color':'transparent'}},'atlas');
 
-    map.addLayer({
-
-        id:'v2-selected-place',
-
-        type:'line',
-
-        source:'atlas',
-
-        'source-layer':
-            ATLAS_SOURCE_LAYER,
-
-        paint:{
-
-            'line-color':'#1f2937',
-
-            'line-width':[
-                'interpolate',
-                ['linear'],
-                ['zoom'],
-                10, 2.4,
-                13, 3.2,
-                16, 4.0
-            ],
-
-            'line-opacity':0.92
-
-        },
-
-        filter:[
-            '==',
-            ['to-string',['get','hex_id']],
-            ''
-        ]
-
-    });
+    for(const [id, colour, width] of [
+        ['v2-selected-place-casing', '#ffffff', 5.5],
+        ['v2-selected-place', '#172e42', 2.6]
+    ]){
+        map.addLayer({
+            id, type:'line', source:'atlas', 'source-layer':ATLAS_SOURCE_LAYER,
+            layout:{'line-join':'round', 'line-cap':'round'},
+            paint:{
+                'line-color':colour,
+                'line-width':['interpolate',['linear'],['zoom'],10,width * 0.75,16,width]
+            },
+            filter:['==',['to-string',['get','hex_id']], '']
+        });
+    }
 
 perfMark('All layers registered');
 
@@ -7293,7 +6918,10 @@ perfMark('All map layers created');
     updateFabricOpacity();
 
     
-perfMark('Initial UI state applied');
+    updateReclamation();
+    updateBuildingAgeFilter();
+    if(buildingHeightToggle.checked) scheduleHeightRange(true);
+    perfMark('Initial UI state applied');
 
 // -----------------------------------------------------
 // Begin deliberate Atlas initialisation
@@ -7476,27 +7104,91 @@ const v2ClimateProvider =
 const v2HydratedSelections = new Map();
 let v2ReportRenderToken = 0;
 
-function applyV2SelectedPlaceHighlight(selection){
-
-    if(!map.getLayer('v2-selected-place')){
-        return;
+const workspace = window.UGA_WORKSPACE;
+const marketReports=new WeakMap();
+let marketRevision=0;
+function refreshMarketEvidence(body){
+    const article=body.querySelector('article'), binding=marketReports.get(article);
+    if(binding && binding.revision!==marketRevision){
+        window.UGA_MARKET_REPORT_VIEW?.refreshEvidence(article,binding.model);
+        binding.revision=marketRevision;
     }
+}
 
-    const hexId =
-        selection?.primaryHexId || '';
+window.UGA_V2_REPORT_HOST = Object.freeze({
+    show({title,subtitle,html,kind='new-development',publication={},connections=null}){
+        const changed=workspace.external(kind,publication,title);
+        const previousScroll=changed ? 0 : placeReportBody.scrollTop;
+        const connectionsOpen=!changed && placeReportBody.querySelector('[data-workspace-connections]')?.open;
+        ++v2ReportRenderToken;
+        placeReportPanel.dataset.externalReportKind=kind;
+        placeReportBody.dataset.publicationType=publication.type || 'Market';
+        placeReportBody.dataset.publicationId=publication.id || '';
+        placeReportBody.dataset.publicationLocation=publication.location || '';
+        placeReportBody.dataset.publicationTitle=publication.title || '';
+        placeReportBody.innerHTML=html;
+        if(connections) window.UGA_CONNECTED_ENTITIES.mount(placeReportBody,connections,connectionsOpen);
+        workspace.identity(connections?.source || 'Market', connections?.name || title,subtitle,connections?.area || publication.location);
+        placeReportBody.scrollTop=previousScroll;
+        if(changed) hidePopup();
+    },
+    previewSourceContext(){
+        ++v2PopupRenderToken;
+        previewMapSelection(null);
+        workspace.viewMap();
+    },
+    mapResult(point,source,name,open){
+        if(!workspace.current) return open();
+        ++v2PopupRenderToken;
+        workspace.setPreview(null);
+        workspace.viewMap();
+        popup.innerHTML='<section class="v2-popup"><header><small></small><h3></h3></header><button type="button">View report</button></section>';
+        popup.querySelector('small').textContent=source;
+        popup.querySelector('h3').textContent=name;
+        popup.querySelector('button').onclick=()=>{hidePopup();return open();};
+        positionPopup({x:point[0],y:point[1]});
+    },
+    close:workspace.close,back:workspace.back,minimise:workspace.minimise,
+    isExternal(){return workspace.kind==='new-development';}
+});
 
-    map.setFilter(
-        'v2-selected-place',
-        [
-            '==',
-            ['to-string',['get','hex_id']],
-            String(hexId)
-        ]
-    );
+function previewMapSelection(selection){
+    workspace.setPreview(selection);
+    if(selection && workspace.current) workspace.viewMap();
+    if(workspace.current){
+        const cell=placeReportBody.querySelector('article[data-primary-hex-id]')?.dataset.primaryHexId;
+        applyV2SelectedPlaceHighlight(selection || (cell ? {primaryHexId:cell} : v2SelectionApi.getSelection()));
+    }
+    else if(selection) v2SelectionApi.setSelection(selection);
+    else v2SelectionApi.clearSelection();
+}
 
+let selectedHexId = '';
+let highlightOrderFrame = 0;
+function raiseSelectedHex(){
+    highlightOrderFrame = 0;
+    if(!selectedHexId || !map.getLayer('v2-selected-place-casing')) return;
+    const order = map.getLayersOrder();
+    if(order.at(-2) === 'v2-selected-place-casing' && order.at(-1) === 'v2-selected-place') return;
+    map.moveLayer('v2-selected-place-casing');
+    map.moveLayer('v2-selected-place');
+}
+// Other modules can add layers asynchronously after selection.
+map.on('styledata', () => {
+    if(selectedHexId && !highlightOrderFrame) highlightOrderFrame = requestAnimationFrame(raiseSelectedHex);
+});
+
+function applyV2SelectedPlaceHighlight(selection){
+    selectedHexId = String(selection?.primaryHexId || '');
+    const filter = ['==',['to-string',['get','hex_id']], selectedHexId];
+    for(const id of ['v2-selected-place-casing','v2-selected-place']){
+        if(map.getLayer(id)) map.setFilter(id,filter);
+    }
+    if(!highlightOrderFrame) raiseSelectedHex();
 }
 
 function hideV2PlaceReport(){
+    ++v2ReportRenderToken;
 
     if(!placeReportPanel){
         return;
@@ -7510,7 +7202,7 @@ function hideV2PlaceReport(){
 
 }
 
-async function renderV2PlaceReport(selection, focus=null, historyDepth=0){
+async function renderV2PlaceReport(selection, focus=null){
 
     if(
         !placeReportPanel ||
@@ -7523,9 +7215,11 @@ async function renderV2PlaceReport(selection, focus=null, historyDepth=0){
     }
 
     const renderToken = ++v2ReportRenderToken;
+    delete placeReportPanel.dataset.externalReportKind; // UGA_EXTERNAL_REPORT_NATIVE_RESET_V01
 
-    placeReportTitle.textContent = 'Selection Summary';
-    placeReportSubtitle.textContent = 'Loading report context…';
+    const target=focus || selection.initialFocus;
+    const kind=({hex:'Place',building:'Building',lot:'Lot'})[target.type];
+    workspace.identity(kind,target.type==='hex' ? 'LAB-ID-'+target.id : target.label || target.id,'Loading report context…');
     placeReportBody.innerHTML = `
         <div class="v2-report-empty" data-state="loading">
             Loading the report record…
@@ -7537,6 +7231,11 @@ async function renderV2PlaceReport(selection, focus=null, historyDepth=0){
     try{
 
         const activeFocus = focus || selection?.initialFocus || null;
+        const printStyle={
+            palette:UGS_SIGNATURES,basemap:atlasBasemapStyle,tile:v2SiteConfig.map,
+            publicFrame:()=>v2HexProvider.loadManifest()
+        };
+        window.UGA_V2_MOBILITY_PROFILES?.warmReportEvidence?.(activeFocus);
         let reportSelection = selection;
         if(v2EntityBindingApi){
             reportSelection = await v2EntityBindingApi.hydrate(
@@ -7547,7 +7246,12 @@ async function renderV2PlaceReport(selection, focus=null, historyDepth=0){
                     hexProvider:v2HexProvider,
                     climateProvider:v2ClimateProvider,
                     hexBinding:v2HexReportBindingApi,
-                    fieldAdapter:v2FieldAdapterApi
+                    fieldAdapter:v2FieldAdapterApi,
+                    onAreaRecord:(record,entity,hexId)=>{
+                        if(renderToken!==v2ReportRenderToken || placeReportPanel.hidden)return;
+                        window.UGA_PUBLICATION?.warmLocator({record,entity,hexId,entityType:activeFocus.type},printStyle);
+                        if(activeFocus.type!=='hex' && hexId)window.UGA_V2_MOBILITY_PROFILES?.warmReportEvidence?.(activeFocus,hexId);
+                    }
                 }
             );
         }
@@ -7562,33 +7266,21 @@ async function renderV2PlaceReport(selection, focus=null, historyDepth=0){
                 focus
             );
 
-        placeReportTitle.textContent =
-            reportModel.entityType === 'building'
-                ? 'Building Summary'
-                : reportModel.entityType === 'lot'
-                    ? 'Lot Summary'
-                    : 'Selection Summary';
-
-        placeReportSubtitle.textContent =
-            reportModel.subtitle;
-
-        if(placeReportBack){
-            placeReportBack.textContent =
-                historyDepth > 0
-                    ? '← Back'
-                    : '← Map';
-            placeReportBack.setAttribute(
-                'aria-label',
-                historyDepth > 0
-                    ? 'Back to previous report'
-                    : 'Back to map'
-            );
-        }
+        workspace.identity(kind,reportModel.title,reportModel.subtitle,v2ReportApi.placeLocation(reportModel.record,reportModel.place?.geography?.hadDistrict));
 
         placeReportBody.innerHTML =
             v2ReportApi.renderReportHtml(
                 reportModel
             );
+        const reportArticle=placeReportBody.querySelector('article');
+        marketReports.set(reportArticle,{model:reportModel,revision:marketRevision});
+        reportArticle.dataset.primaryHexId=reportModel.hexId;
+        if(!workspace.preview) applyV2SelectedPlaceHighlight({primaryHexId:reportModel.hexId});
+        v2ReportApi.markSignature(placeReportBody,reportModel.record);
+        window.UGA_PUBLICATION?.bind(reportArticle,reportModel,printStyle);
+        placeReportBody.dataset.publicationId = reportModel.focus.id;
+        placeReportBody.dataset.publicationName = window.UGA_V2_PLAN_AREA_NAMES?.[reportModel.record?.planning_dominant_plan_no] || reportModel.record?.census_hma_name || '';
+        placeReportBody.dataset.publicationLocation = reportModel.entityType === 'hex' ? reportModel.subtitle : (reportModel.record?.had_name_en || 'Hong Kong');
 
         placeReportPanel.hidden = false;
         placeReportPanel.setAttribute(
@@ -7600,6 +7292,7 @@ async function renderV2PlaceReport(selection, focus=null, historyDepth=0){
 
     } catch(error){
 
+        if(renderToken !== v2ReportRenderToken) return;
         console.error(
             '[UGA V2] Failed to render place report.',
             error
@@ -7637,19 +7330,13 @@ function syncV2SelectionUi(state){
         selection
     );
 
-    if(
-        !selection ||
-        !state?.reportOpen
-    ){
-        hideV2PlaceReport();
+    if(workspace.restoring) return;
+    if(!selection || !state?.reportOpen){
+        if(!workspace.current) hideV2PlaceReport();
         return;
     }
-
-    renderV2PlaceReport(
-        selection,
-        state?.focus || null,
-        Number(state?.historyDepth) || 0
-    );
+    if(!workspace.native(state)) return;
+    window.UGA_NAVIGATION_RENDER = renderV2PlaceReport(selection,state.focus);
 
 }
 
@@ -7668,8 +7355,8 @@ if(v2SelectionApi){
 }
 
 window.addEventListener('uga-market-ready',() => {
-    const state=v2SelectionApi?.snapshot();
-    if(state?.selection && state?.reportOpen) syncV2SelectionUi(state);
+    ++marketRevision;
+    if(workspace.kind==='native') refreshMarketEvidence(placeReportBody);
 });
 
 if(!v2ReportApi){
@@ -7696,7 +7383,9 @@ popup?.addEventListener(
         event.preventDefault();
         event.stopPropagation();
 
-        v2SelectionApi.openReport();
+        if(workspace.preview) v2SelectionApi.openSelection(workspace.preview);
+        else v2SelectionApi.openReport();
+        workspace.reveal();
         hidePopup();
 
         if(
@@ -7720,44 +7409,90 @@ placeReportBody?.addEventListener(
         }
 
         event.preventDefault();
-        v2SelectionApi.focusEntity(
-            target.dataset.v2FocusType,
-            target.dataset.v2FocusId,
-            {label:target.dataset.v2FocusLabel || null}
-        );
-    }
-);
-
-placeReportBack?.addEventListener(
-    'click',
-    () => {
-        if(!v2SelectionApi){
+        const {v2FocusType:type,v2FocusId:id,v2FocusLabel:label}=target.dataset;
+        if(workspace.kind==='native'){
+            v2SelectionApi.focusEntity(type,id,{label});
             return;
         }
-        const state = v2SelectionApi.snapshot();
-        if(Number(state.historyDepth) > 0){
-            v2SelectionApi.backFocus();
-        }else{
-            v2SelectionApi.closeReport();
-        }
+        openConnectedEntity(type,id,target);
     }
 );
 
-placeReportClose?.addEventListener(
-    'click',
-    () => {
-        v2SelectionApi?.clearSelection();
+async function openConnectedEntity(type,id,button){
+    const ticket=workspace.startNavigation();
+    const status=button.closest('[data-workspace-connections]')?.querySelector('[data-navigation-status]');
+    if(status) status.textContent='Opening report…';
+    try{
+        let selection;
+        if(type==='hex') selection=v2SelectionApi.createHexSelection({identity:{hexId:id}});
+        else {
+            const resolved=await v2EntityProvider.resolveEntity(type,id);
+            selection=type==='building' ? v2SelectionApi.createBuildingSelection(resolved) : v2SelectionApi.createLotSelection(resolved);
+        }
+        if(!workspace.isCurrent(ticket)) return;
+        if(status) status.textContent='';
+        v2SelectionApi.openSelection(selection);
+    }catch(error){
+        if(workspace.isCurrent(ticket) && status) status.textContent='Could not open this record. Select it to retry.';
     }
-);
+}
+
+workspace.connect({
+    controls:setPanelMinimized,dismissPopup:hidePopup,
+    cancel:()=>{++v2ReportRenderToken;},
+    clear:()=>{v2SelectionApi.clearSelection();hidePopup();},
+    render:()=>{const state=v2SelectionApi.snapshot();window.UGA_NAVIGATION_RENDER=renderV2PlaceReport(state.selection,state.focus);},
+    suspend:body=>window.UGA_V2_MOBILITY_PROFILES?.suspendReport(body),
+    resume:body=>{
+        const cell=body.querySelector('article[data-primary-hex-id]')?.dataset.primaryHexId;
+        if(cell) applyV2SelectedPlaceHighlight({primaryHexId:cell});
+        refreshMarketEvidence(body);
+        window.UGA_V2_MOBILITY_PROFILES?.resumeReport(body);
+    }
+});
 
 placeReportPrint?.addEventListener(
     'click',
-    () => window.print()
+    () => window.UGA_PUBLICATION.open()
 );
 
 // -----------------------------------------------------
 // V2 Building search shell
 // -----------------------------------------------------
+
+let searchedBuildingMarker = null;
+let addressSelectionVersion = 0;
+
+function clearSearchedBuilding(){
+    addressSelectionVersion++;
+    searchedBuildingMarker?.remove();
+    searchedBuildingMarker = null;
+}
+
+// Centre the searched building in the part of the map visible beside the report,
+// or above the report sheet on a portrait display.
+function searchedBuildingOffset(){
+    const frame = map.getContainer().getBoundingClientRect();
+    const report = placeReportPanel.getBoundingClientRect();
+    if(!report.width || !report.height) return [0,0];
+    if(document.documentElement.dataset.workspaceLayout === 'sheet'){
+        const top = Math.max(frame.top, v2AddressSearch.getBoundingClientRect().bottom);
+        return [0, (top + report.top - frame.top - frame.bottom) / 2];
+    }
+    const rail = panel.getBoundingClientRect();
+    const right = rail.width && rail.left >= report.right ? rail.left : frame.right;
+    return [(report.right + right - frame.left - frame.right) / 2, 0];
+}
+
+function markSearchedBuilding(center, label){
+    const pin = document.createElement('div');
+    pin.className = 'searched-building-pin';
+    pin.setAttribute('role','img');
+    pin.setAttribute('aria-label','Searched building · ' + label);
+    pin.innerHTML = '<svg width="32" height="40" viewBox="0 0 32 40" aria-hidden="true"><path d="M16 38C13 32 2 22 2 15a14 14 0 0 1 28 0c0 7-11 17-14 23Z" fill="#20384b" stroke="white" stroke-width="2.4"/><circle cx="16" cy="15" r="6" fill="#ffcf70" stroke="white" stroke-width="1.5"/></svg>';
+    searchedBuildingMarker = new maplibregl.Marker({element:pin, anchor:'bottom', subpixelPositioning:true})
+        .setLngLat([center.lng,center.lat]).addTo(map);
+}
 
 let v2AddressSearchCandidates = [];
 let v2AddressSearchAbortController = null;
@@ -7813,7 +7548,7 @@ function renderV2AddressSearchResults(results){
                 type="button"
                 class="v2-address-result"
                 role="option"
-                data-v2-search-index="${index}"
+                data-v2-search-index="${index}" data-v2-search-entity="${esc(item.entityId || '')}"
             >
                 <span class="v2-address-result-main">
                     <strong>${esc(primaryLabel)}</strong>
@@ -7838,77 +7573,62 @@ function updateV2AddressSearchActiveResult(){
 }
 
 async function runV2AddressSearch(query){
-    if(!v2AddressSearchApi){
-        setV2AddressSearchStatus(
-            'Address-search contract is unavailable in this build.',
-            'error'
-        );
-        hideV2AddressSearchResults();
-        return;
-    }
-
-    const providerState = v2AddressSearchApi.providerStatus(
-        v2AddressProvider
-    );
-    if(!providerState.connected){
-        setV2AddressSearchStatus(
-            providerState.message,
-            providerState.state
-        );
-        hideV2AddressSearchResults();
-        return;
-    }
-
-    if(v2AddressSearchAbortController){
-        v2AddressSearchAbortController.abort();
-    }
-    v2AddressSearchAbortController = new AbortController();
-
-    setV2AddressSearchStatus('Searching…', 'loading');
+    clearSearchedBuilding();
+    clearTimeout(v2AddressSearchTimer);
+    // UGA_NEW_DEVELOPMENTS_MAIN_SEARCH_V01: source contexts keep their own grain.
+    if(v2AddressSearchAbortController) v2AddressSearchAbortController.abort();
+    const controller = new AbortController();
+    v2AddressSearchAbortController = controller;
+    const extension = window.UGA_NEW_DEVELOPMENTS;
+    const sourceRows = extension?.searchSources(query,{limit:8}) || [];
     hideV2AddressSearchResults();
-
+    if(sourceRows.length){
+        renderV2AddressSearchResults(sourceRows);
+        setV2AddressSearchStatus('Development matches · checking Buildings and Lots…','results');
+    }else setV2AddressSearchStatus('Searching…','loading');
     try{
-        const response = await v2AddressSearchApi.search(
-            v2AddressProvider,
-            query,
-            {
-                limit:8,
-                signal:v2AddressSearchAbortController.signal
-            }
-        );
-
-        if(response.status === 'results'){
-            setV2AddressSearchStatus(
-                `${response.results.length} matching ${response.results.length === 1 ? 'place' : 'places'}`,
-                'results'
-            );
-            renderV2AddressSearchResults(response.results);
-            return;
+        const providerState = v2AddressSearchApi?.providerStatus(v2AddressProvider);
+        if(!providerState?.connected) throw new Error(providerState?.message || 'Building and Lot search unavailable.');
+        const response = await v2AddressSearchApi.search(v2AddressProvider,query,{limit:8,signal:controller.signal});
+        if(controller.signal.aborted || v2AddressSearchAbortController !== controller) return;
+        const rows = extension?.mergeSearch(query,response.results || [],{limit:8}) || response.results || [];
+        if(rows.length){
+            renderV2AddressSearchResults(rows);
+            setV2AddressSearchStatus(`${rows.length} matching ${rows.length===1?'place':'places'}`,'results');
+        }else{
+            hideV2AddressSearchResults();
+            setV2AddressSearchStatus(response.message || 'No matching place was found.',response.status);
         }
-
-        setV2AddressSearchStatus(
-            response.message || 'No matching address, Building or Lot was found.',
-            response.status
-        );
-        hideV2AddressSearchResults();
     }catch(error){
-        if(error?.name === 'AbortError'){
-            return;
+        if(controller.signal.aborted || error?.name === 'AbortError' || v2AddressSearchAbortController !== controller) return;
+        if(sourceRows.length){
+            renderV2AddressSearchResults(sourceRows);
+            setV2AddressSearchStatus(`${sourceRows.length} development matches · Building and Lot search unavailable`,'results');
+        }else{
+            hideV2AddressSearchResults();
+            setV2AddressSearchStatus('Place search could not be completed.','error');
         }
-        console.error('[UGA V2] Place search failed.', error);
-        setV2AddressSearchStatus(
-            'Place search could not be completed.',
-            'error'
-        );
-        hideV2AddressSearchResults();
     }
 }
 
+
 async function openV2AddressCandidate(candidate){
+    cancelV2AddressSearchWork();
+    clearSearchedBuilding();
+    const selectionVersion = addressSelectionVersion;
+    // UGA_NEW_DEVELOPMENTS_SEARCH_ROUTE_V01
+    if(window.UGA_NEW_DEVELOPMENTS?.openSearchResult(candidate)){
+        hideV2AddressSearchResults();
+        hidePopup();
+        setV2AddressSearchStatus(`Selected ${candidate.displayLabelEn || candidate.displayLabelZh}`,'selected');
+        if(isV2MobileAddressSearch()) setV2AddressSearchExpanded(false);
+        return;
+    }
     if(!v2AddressSearchApi || !v2SelectionApi || !candidate){
         return;
     }
 
+    const ticket=workspace.startNavigation();
     setV2AddressSearchStatus(`Loading ${candidate.entityType === 'lot' ? 'Lot' : 'Building'} context…`, 'loading');
 
     try{
@@ -7916,25 +7636,18 @@ async function openV2AddressCandidate(candidate){
             v2AddressProvider,
             candidate
         );
+        if(selectionVersion !== addressSelectionVersion || !workspace.isCurrent(ticket)) return;
         const selection = candidate.entityType === 'lot'
             ? v2SelectionApi.createLotSelection(resolution)
             : v2SelectionApi.createBuildingSelection(resolution);
 
-        v2SelectionApi.setSelection(selection);
-        v2SelectionApi.openReport();
+        v2SelectionApi.openSelection(selection);
         hidePopup();
         hideV2AddressSearchResults();
 
-        const center = selection.trustedCentroid;
-        if(center){
-            map.flyTo({
-                center:[center.lng, center.lat],
-                zoom:17,
-                essential:true
-            });
-        }
-
         const label = selection.displayLabelEn || selection.displayLabelZh || selection.buildingCsuid || selection.lotCsuid;
+        const isBuilding = selection.selectionType === 'building';
+        const center = selection.trustedCentroid;
         setV2AddressSearchStatus(
             `Selected ${label}`,
             'selected'
@@ -7950,7 +7663,22 @@ async function openV2AddressCandidate(candidate){
         ){
             setPanelMinimized(true);
         }
+
+        if(center){
+            if(isBuilding) markSearchedBuilding(center,label);
+            const camera = {
+                center:[center.lng,center.lat],
+                zoom:isBuilding ? 16 : 17,
+                offset:isBuilding ? searchedBuildingOffset() : [0,0]
+            };
+            if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+                map.easeTo({...camera,duration:0});
+            }else{
+                map.flyTo(camera);
+            }
+        }
     }catch(error){
+        if(selectionVersion !== addressSelectionVersion || !workspace.isCurrent(ticket)) return;
         console.error('[UGA V2] Entity resolution failed.', error);
         setV2AddressSearchStatus(
             'The selected Building or Lot could not be resolved through the current search provider.',
@@ -8054,6 +7782,8 @@ v2AddressSearchInput?.addEventListener('focus',() => {
 });
 
 v2AddressSearchInput?.addEventListener('input',event => {
+    clearSearchedBuilding();
+    hideV2AddressSearchResults();
     cancelV2AddressSearchWork();
     userHasInteracted = true;
 
@@ -8175,13 +7905,9 @@ function ugsNumber(
     field
 ){
 
-    const value =
-        Number(
-            ugsValue(
-                properties,
-                field
-            )
-        );
+    const raw = ugsValue(properties, field);
+    if(raw == null || (typeof raw === 'string' && !raw.trim())) return null;
+    const value = Number(raw);
 
     return Number.isFinite(value)
         ? value
@@ -8438,8 +8164,8 @@ function ugsInterpretation(
 
         case 'EMERGING CHANGE':
             return (
-                'This is a lower-intensity hex with a strong ' +
-                'modelled change signal.'
+                'This cell has high Change and falls outside the ' +
+                'Transforming Core and Ageing Transition classes.'
             );
 
         case 'AGEING TRANSITION':
@@ -9067,12 +8793,7 @@ async function showClimateLayerPopup(climateFeature, atlasFeature, point, lngLat
                 v2ClimateSelectionViewModel(viewModel,atlasFeature?.properties||null),
                 {lng:lngLat?.lng,lat:lngLat?.lat}
             );
-            const reportWasOpen=v2SelectionApi.isReportOpen();
-            v2SelectionApi.setSelection(selection);
-            if(reportWasOpen){
-                hidePopup();
-                return;
-            }
+            previewMapSelection(selection);
         }
         popup.innerHTML=popupApi.render(viewModel,{climate,climateOnly:!baseViewModel});
         positionPopup(point);
@@ -9147,7 +8868,7 @@ function showPopup(
     feature,
     point,
     reclaimedFeature = null,
-    lngLat = null
+    lngLat = null, readings = {}
 ){
 
     const popupRenderToken = ++v2PopupRenderToken;
@@ -9183,7 +8904,7 @@ function showPopup(
 
     if(!properties && reclaimedProperties){
 
-        v2SelectionApi?.clearSelection();
+        previewMapSelection(null);
 
         popup.innerHTML = `
             <section class="v2-popup">
@@ -9250,46 +8971,64 @@ function showPopup(
                     }
                 );
 
-            const reportWasOpen =
-                v2SelectionApi.isReportOpen();
-
-            v2SelectionApi.setSelection(
-                selection
-            );
-
-            if(reportWasOpen){
-                hidePopup();
-                return;
-            }
+            previewMapSelection(selection);
 
         }
 
-        popup.innerHTML =
-            popupApi.render(
-                viewModel
-            );
-
-        if(v2ClimateProvider && viewModel.hexId){
-            v2ClimateProvider.loadHex(viewModel.hexId)
-                .then(climate => {
-                    if(
-                        popupRenderToken !== v2PopupRenderToken ||
-                        !popup.classList.contains('visible') ||
-                        !climate
-                    ){
-                        return;
-                    }
-                    popup.innerHTML = popupApi.render(
-                        viewModel,
-                        {climate}
-                    );
-                    repositionPopup();
-                })
-                .catch(error => {
-                    console.warn('[UGA CLIMATE POPUP] Climate context unavailable for popup.',error);
-                });
+        const id=viewModel.hexId, report=window.UGA_V2_REPORT;
+        const template=document.createElement('template');
+        template.innerHTML=popupApi.render(viewModel);
+        const section=template.content.firstElementChild;
+        section.classList.add('place-overview');
+        const header=section.querySelector('header'),bars=section.querySelector('.v2-popup-profile'),button=section.querySelector('button');
+        const identity=document.createElement('h3');identity.textContent='LAB-ID-'+id;header.prepend(identity);
+        header.querySelector('.v2-popup-signature h3').textContent=viewModel.signatureName.toUpperCase();
+        const facts=document.createElement('div');facts.className='place-facts';
+        const graphic=document.createElement('div');graphic.className='place-mobility';
+        graphic.innerHTML='<h4>Mobility profile</h4><div aria-live="polite">Loading profile…</div><small>500 m to services · 30-minute journey</small>';
+        const market=document.createElement('div');market.dataset.placeMarket='';market.innerHTML='<h4>Market Context</h4>';
+        const heat=document.createElement('div');heat.className='place-heat';
+        const extras=document.createElement('small');
+        extras.textContent=[readings.mobilityHit?.detail,readings.atlas&&viewModel.activeLayer.id!=='urban_signature'&&viewModel.activeLayer.label+' · '+popupApi.formattedLayerValue(viewModel.activeLayer),readings.climateFeature&&v2ClimateActiveLayer(readings.climateFeature.properties,readings.climateState).formatted,reclaimedFeature&&'Reclaimed land'].filter(Boolean).join(' · ');
+        section.replaceChildren(header,...(bars?[bars]:[]),facts,graphic,market,heat,extras,button);
+        popup.replaceChildren(section);
+        function fill(record){
+            const tile=(label,key,digits,unit)=>{const raw=record[key],n=raw==null||raw===''?NaN:Number(raw);
+                return report.heroMetric(label,Number.isFinite(n)?n.toLocaleString('en-HK',{maximumFractionDigits:digits})+unit:'Unavailable',raw,key,'')};
+            facts.innerHTML=report.categoricalMetric('Dominant use',record.baseline_dominant_use,report.dominantUsePresentation(record.baseline_dominant_use))+
+                '<div class="place-tiles">'+tile('Allocated population','population_allocated',1,'')+tile('Built floor area','baseline_current_floor_area_m2',0,' m²')+
+                tile('Typical building height','baseline_building_height',1,' m')+tile('Typical building age','baseline_building_age',0,' years')+'</div>';
         }
-
+        fill(properties);
+        const current=()=>section.isConnected&&popupRenderToken===v2PopupRenderToken;
+        let latest=properties;
+        function updateMarket(){
+            if(!current()||typeof marketObsFor!=='function')return;
+            const ctx=marketObsFor({properties:latest});
+            if(ctx)marketAppendPopup(ctx);
+        }
+        for(const row of section.querySelectorAll('.v2-popup-profile li')){
+            row.title=row.querySelector('small').textContent.toLowerCase().replaceAll('_',' ');
+        }
+        v2HexProvider?.loadHex(id).then(record=>{if(!current()||!record)return;
+            latest={...properties,...record};fill(latest);
+            if(!properties.had_name_en||!viewModel.signatureCode){
+                const full=popupApi.buildViewModel(latest,'urban_signature',v2SiteConfig);
+                const t=document.createElement('template');t.innerHTML=popupApi.render(full);
+                const hydrated=t.content.firstElementChild;
+                const updatedHeader=hydrated.querySelector('header');
+                updatedHeader.prepend(identity);
+                updatedHeader.querySelector('.v2-popup-signature h3').textContent=full.signatureName.toUpperCase();
+                header.replaceWith(updatedHeader);section.style.cssText=hydrated.style.cssText;
+                const profile=hydrated.querySelector('.v2-popup-profile');if(profile){if(bars)bars.replaceWith(profile);else updatedHeader.after(profile)}
+                updateMarket();
+            }}).catch(()=>{});
+        window.UGA_V2_MOBILITY_PROFILES.signature.popupProfile(id).then(html=>{if(current())graphic.children[1].innerHTML=html}).catch(()=>{if(current())graphic.children[1].textContent='Profile unavailable'});
+        const paintHeat=c=>{heat.innerHTML=report.climateProfileBar({label:'Persistent relative heat',value:report.signedDegrees(c?.heat_persistent_relative_c,1),metric:c?.climate_profile?.heatRelative,left:'Cooler',right:'Warmer',zeroReference:true})};
+        paintHeat(null);v2ClimateProvider?.loadHex(id).then(c=>{if(current())paintHeat(c)}).catch(()=>{});
+        positionPopup(point);
+        if(window.UGA_MARKET_CONTEXT)updateMarket();else window.addEventListener('uga-market-ready',updateMarket,{once:true});
+        return;
     } catch(error){
 
         console.error(
@@ -9311,6 +9050,24 @@ function showPopup(
 
     positionPopup(point);
 
+}
+
+function showMobilityPlacePopup(hit, point, lngLat){
+    ++v2PopupRenderToken;
+    const selection=v2SelectionApi.createHexSelection({
+        identity:{hexId:hit.hexId},
+        activeLayer:{label:hit.label}
+    }, lngLat);
+    previewMapSelection(selection);
+    const esc=v2ReportApi.escapeHtml;
+    popup.scrollTop=0;
+    popup.innerHTML=`
+        <section class="v2-popup" data-hex-id="${esc(hit.hexId)}">
+            <header><small>Mobility</small><h3>LAB-ID-${esc(hit.hexId)}</h3></header>
+            <div class="v2-popup-active"><span>${esc(hit.label)}</span>${hit.detail?`<strong>${esc(hit.detail)}</strong>`:''}</div>
+            <button type="button" data-v2-action="view-hex-report">View place details</button>
+        </section>`;
+    positionPopup(point);
 }
 
 // =====================================================
@@ -9375,45 +9132,21 @@ map.on(
                 )
                 : null;
 
-        if(climateFeature){
-            showClimateLayerPopup(
-                climateFeature,
-                atlasFeature,
-                e.point,
-                e.lngLat
-            );
-            return;
+        const mobilityHit=window.UGA_MOBILITY_CITYWIDE?.inspectAt?.(e.point);
+
+        const place=atlasFeature||map.queryRenderedFeatures(e.point,{layers:['v2-place-hit']})[0];
+        if(place){
+            window.UGA_V2_MOBILITY_NETWORK?.selectHex(place.properties.hex_id);
+            showPopup(place,e.point,reclaimedFeature,e.lngLat,{atlas:!!atlasFeature&&document.getElementById("analysisToggle")?.checked,mobilityHit,climateFeature,climateState});
+        }else if(climateFeature||mobilityHit){
+            const id=climateFeature?.properties?.hex_id??mobilityHit.hexId;
+            window.UGA_V2_MOBILITY_NETWORK?.selectHex(id);
+            showPopup({properties:{hex_id:id}},e.point,reclaimedFeature,e.lngLat,{mobilityHit,climateFeature,climateState});
+        }else if(reclaimedFeature){
+            showPopup(null,e.point,reclaimedFeature,e.lngLat);
+        }else{
+            ++v2PopupRenderToken;hidePopup();previewMapSelection(null);
         }
-
-
-// -----------------------------------------------------
-// Nothing clicked
-// -----------------------------------------------------
-
-        if(
-            !atlasFeature &&
-            !reclaimedFeature
-        ){
-
-            ++v2PopupRenderToken;
-            hidePopup();
-            v2SelectionApi?.clearSelection();
-
-            return;
-
-        }
-
-
-// -----------------------------------------------------
-// Show unified popup
-// -----------------------------------------------------
-
-        showPopup(
-            atlasFeature,
-            e.point,
-            reclaimedFeature,
-            e.lngLat
-        );
 
     }
 );
@@ -10024,258 +9757,123 @@ document
 // URBAN FABRIC — BUILDING HEIGHT
 // =====================================================
 
-let buildingHeightFilterFrame = null;
-
-function updateBuildingHeightLabels(){
-
-    if(!buildingHeightMin || !buildingHeightMax){
-        return;
-    }
-
-    const minValue =
-        Number(buildingHeightMin.value);
-
-    const maxValue =
-        Number(buildingHeightMax.value);
-
-    if(buildingHeightValue){
-
-        buildingHeightValue.textContent =
-            `${minValue}–${maxValue >= 500 ? '500+' : maxValue} m`;
-
-    }
-
-    if(buildingHeightSliderFill){
-
-        const rangeMin =
-            Number(buildingHeightMin.min || 0);
-
-        const rangeMax =
-            Number(buildingHeightMin.max || 500);
-
-        const span =
-            rangeMax - rangeMin;
-
-        const left =
-            span > 0
-                ? ((minValue - rangeMin) / span) * 100
-                : 0;
-
-        const right =
-            span > 0
-                ? ((maxValue - rangeMin) / span) * 100
-                : 100;
-
-        buildingHeightSliderFill.style.left =
-            `${Math.max(0, Math.min(100, left))}%`;
-
-        buildingHeightSliderFill.style.width =
-            `${Math.max(0, Math.min(100, right - left))}%`;
-
-    }
-
-}
-
-function normaliseBuildingHeightRange(changed){
-
-    if(!buildingHeightMin || !buildingHeightMax){
-        return;
-    }
-
-    const minValue =
-        Number(buildingHeightMin.value);
-
-    const maxValue =
-        Number(buildingHeightMax.value);
-
-    if(minValue > maxValue){
-
-        if(changed === 'min'){
-
-            buildingHeightMin.value =
-                buildingHeightMax.value;
-
-        } else {
-
-            buildingHeightMax.value =
-                buildingHeightMin.value;
-
+// Each control keeps the native keyboard/touch handles and one inclusive range.
+function bindFabricRange(min, max, label, format, changed){
+    const fill = min.parentElement.querySelector('.building-height-slider-fill');
+    function draw(){
+        const low = min.valueAsNumber, high = max.valueAsNumber;
+        const span = Number(max.max) - Number(min.min);
+        fill.style.left = (low - Number(min.min)) * 100 / span + '%';
+        fill.style.width = (high - low) * 100 / span + '%';
+        label.textContent = format(low, high);
+        min.parentElement.style.setProperty('--selected-span', (high - low) * 100 / span + 'cqi');
+        // At a shared endpoint put the handle that can move away on top.
+        if(low === high && (low === Number(min.min) || high === Number(max.max))){
+            min.style.zIndex = low === Number(min.min) ? '2' : '4';
+            max.style.zIndex = low === Number(min.min) ? '4' : '2';
         }
-
     }
-
-}
-
-function activateBuildingHeightHandle(handle){
-
-    if(!buildingHeightMin || !buildingHeightMax){
-        return;
-    }
-
-    buildingHeightMin.style.zIndex =
-        handle === buildingHeightMin
-            ? '5'
-            : '3';
-
-    buildingHeightMax.style.zIndex =
-        handle === buildingHeightMax
-            ? '5'
-            : '2';
-
-}
-
-function updateBuildingHeightFilter(){
-
-    if(!map.getLayer('buildingHeight')){
-        return;
-    }
-
-    normaliseBuildingHeightRange();
-
-    const minValue = Math.min(
-        Number(buildingHeightMin?.value ?? 0),
-        Number(buildingHeightMax?.value ?? 500)
-    );
-
-    const maxValue = Math.max(
-        Number(buildingHeightMin?.value ?? 50),
-        Number(buildingHeightMax?.value ?? 500)
-    );
-
-    updateBuildingHeightLabels();
-
-    const heightExpression = [
-        'coalesce',
-        [
-            'to-number',
-            [
-                'get',
-                'baseline_building_height'
-            ]
-        ],
-        0
-    ];
-
-    const filterClauses = [
-        [
-            '>=',
-            heightExpression,
-            minValue
-        ]
-    ];
-
-    if(maxValue < 500){
-
-        filterClauses.push([
-            '<=',
-            heightExpression,
-            maxValue
-        ]);
-
-    }
-
-    map.setFilter(
-        'buildingHeight',
-        ['all', ...filterClauses]
-    );
-
-}
-
-function scheduleBuildingHeightUpdate(changed){
-
-    normaliseBuildingHeightRange();
-    updateBuildingHeightLabels();
-
-    if(buildingHeightFilterFrame){
-
-        cancelAnimationFrame(
-            buildingHeightFilterFrame
-        );
-
-    }
-
-    buildingHeightFilterFrame =
-        requestAnimationFrame(() => {
-
-            buildingHeightFilterFrame =
-                null;
-
-            updateBuildingHeightFilter();
-
+    for(const handle of [min, max]){
+        handle.addEventListener('focus', () => {
+            min.style.zIndex = handle === min ? '4' : '2';
+            max.style.zIndex = handle === max ? '4' : '2';
         });
-
-}
-
-buildingHeightToggle.addEventListener(
-    'change',
-    () => {
-
-        setLayerVisibility(
-            'buildingHeight',
-            buildingHeightToggle.checked &&
-            fabricToggle.checked
-        );
-
-        if(buildingHeightToggle.checked){
-
-            expandFabricModule(
-                buildingHeightModule
-            );
-
-        } else {
-
-            collapseFabricModule(
-                buildingHeightModule
-            );
-
-        }
-
-        updateBuildingHeightFilter();
-
+        handle.addEventListener('input', () => {
+            if(min.valueAsNumber > max.valueAsNumber) handle.value = handle === min ? max.value : min.value;
+            draw();
+            changed();
+        });
     }
-);
-
-buildingHeightMin?.addEventListener(
-    'input',
-    () => scheduleBuildingHeightUpdate('min')
-);
-
-buildingHeightMax?.addEventListener(
-    'input',
-    () => scheduleBuildingHeightUpdate('max')
-);
-
-buildingHeightMin?.addEventListener(
-    'pointerdown',
-    () => activateBuildingHeightHandle(buildingHeightMin),
-    { passive:true }
-);
-
-buildingHeightMax?.addEventListener(
-    'pointerdown',
-    () => activateBuildingHeightHandle(buildingHeightMax),
-    { passive:true }
-);
-
-buildingHeightMin?.addEventListener(
-    'focus',
-    () => activateBuildingHeightHandle(buildingHeightMin)
-);
-
-buildingHeightMax?.addEventListener(
-    'focus',
-    () => activateBuildingHeightHandle(buildingHeightMax)
-);
-
-if(buildingHeightMin){
-    buildingHeightMin.value = 0;
+    draw();
+    return () => [min.valueAsNumber, max.valueAsNumber];
 }
 
-if(buildingHeightMax){
-    buildingHeightMax.value = 500;
+const heightStatus = document.getElementById('heightRangeStatus');
+let heightTimer, heightNoticeTimer, heightPending = false;
+let heightApplied = '';
+const heightLoadErrors = new Set();
+const heightRange = bindFabricRange(buildingHeightMin, buildingHeightMax, buildingHeightValue,
+    (lo, hi) => `${lo}–${hi === 500 ? '500+' : hi} m`, scheduleHeightRange);
+
+function clearHeightStatus(){
+    clearTimeout(heightTimer);
+    clearTimeout(heightNoticeTimer);
+    heightPending = false;
+    heightStatus.hidden = true;
+    heightStatus.textContent = '';
 }
 
-updateBuildingHeightLabels();
+function showHeightStatus(text){
+    if(heightStatus.textContent !== text) heightStatus.textContent = text;
+    heightStatus.hidden = false;
+}
+
+function applyHeightRange(){
+    clearTimeout(heightTimer);
+    heightTimer = null;
+    if(!heightPending || !map.getLayer('buildingHeight')) return;
+    const [lo, hi] = heightRange();
+    const key = lo + ':' + hi;
+    if(key !== heightApplied){
+        const value = ['to-number', ['get', 'baseline_building_height'], 0];
+        const clauses = [['>', value, 0], ['>=', value, lo]];
+        if(hi < 500) clauses.push(['<=', value, hi]);
+        map.setFilter('buildingHeight', ['all', ...clauses]);
+        heightApplied = key;
+    }
+    map.triggerRepaint();
+}
+
+function scheduleHeightRange(immediate = false){
+    clearHeightStatus();
+    if(!buildingHeightToggle.checked || !fabricToggle.checked) return;
+    heightPending = true;
+    showHeightStatus('Updating building heights · ' + buildingHeightValue.textContent);
+    heightNoticeTimer = setTimeout(() => {
+        if(heightPending){
+            const message = heightLoadErrors.size ? 'Some height tiles could not load' : 'Still loading height tiles';
+            showHeightStatus(message + ' · ' + buildingHeightValue.textContent);
+        }
+    }, 6000);
+    if(immediate) applyHeightRange();
+    else heightTimer = setTimeout(applyHeightRange, 180);
+}
+
+// A render after style evaluation includes the tile state for this viewport.
+map.on('render', () => {
+    if(!heightPending || heightTimer || !map.getLayer('buildingHeight') ||
+       !map.isSourceLoaded('atlas') || heightApplied !== heightRange().join(':')) return;
+    clearHeightStatus();
+    if(heightLoadErrors.size){
+        showHeightStatus('Some height tiles could not load · ' + buildingHeightValue.textContent);
+        heightNoticeTimer = setTimeout(clearHeightStatus, 6000);
+    }
+});
+// A successful sibling tile must not clear the notice for a failed request.
+function heightRequestKey(event){
+    return event.tile?.tileID?.key ?? 'source';
+}
+map.on('error', event => {
+    if(event.sourceId !== 'atlas') return;
+    heightLoadErrors.add(heightRequestKey(event));
+    if(heightPending) showHeightStatus('Some height tiles could not load · ' + buildingHeightValue.textContent);
+});
+map.on('sourcedata', event => {
+    if(event.sourceId === 'atlas' && (event.sourceDataType === 'metadata' || ['loaded','unloaded'].includes(event.tile?.state))){
+        heightLoadErrors.delete(heightRequestKey(event));
+    }
+});
+
+buildingHeightToggle.addEventListener('change', () => {
+    setLayerVisibility('buildingHeight', buildingHeightToggle.checked && fabricToggle.checked);
+    if(buildingHeightToggle.checked) expandFabricModule(buildingHeightModule);
+    else collapseFabricModule(buildingHeightModule);
+    scheduleHeightRange(true);
+});
+fabricToggle.addEventListener('change', () => scheduleHeightRange(true));
+for(const handle of [buildingHeightMin, buildingHeightMax]){
+    handle.addEventListener('change', applyHeightRange);
+}
 
 // =====================================================
 // URBAN FABRIC — ROADS
@@ -10345,169 +9943,44 @@ roadSecondaryToggle.addEventListener(
 // URBAN FABRIC — BUILDING AGE
 // =====================================================
 
-let buildingAgeFilterFrame = null;
-let buildingAgeYearsCache = null;
-
-function getBuildingAgeYears(){
-
-    if(buildingAgeYearsCache){
-        return buildingAgeYearsCache;
-    }
-
-    if(!buildingAgeHeritageSummary?.year_counts){
-        return [];
-    }
-
-    const years = [];
-
-    Object.entries(
-        buildingAgeHeritageSummary.year_counts
-    ).forEach(([year,count]) => {
-
-        const y = Number(year);
-        const n = Number(count);
-
-        if(
-            !Number.isFinite(y) ||
-            !Number.isFinite(n) ||
-            y <= 0 ||
-            n <= 0
-        ){
-            return;
-        }
-
-        for(let i = 0; i < n; i++){
-            years.push(y);
-        }
-    });
-
-    buildingAgeYearsCache =
-        years.sort((a,b) => a - b);
-
-    return buildingAgeYearsCache;
+function yearFilter(field, range){
+    const year = ['to-number', ['get', field], 0];
+    const [lo, hi] = range();
+    return ['all', ['>=', year, lo], ['<=', year, hi]];
 }
 
-function countYearsUpTo(
-    sortedYears,
-    target
-){
-
-    let low = 0;
-    let high = sortedYears.length;
-
-    while(low < high){
-
-        const mid =
-            Math.floor((low + high) / 2);
-
-        if(sortedYears[mid] <= target){
-            low = mid + 1;
-        } else {
-            high = mid;
-        }
-
-    }
-
-    return low;
-
+function bindYearRange(prefix, label, apply){
+    let frame;
+    return bindFabricRange(document.getElementById(prefix + '-min'), document.getElementById(prefix + '-max'),
+        label, (lo, hi) => lo === hi ? String(lo) : lo + '–' + hi, () => {
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(apply);
+        });
 }
+
+const constructionRange = bindYearRange('building-age', buildingAgeYearValue, () => {
+    updateBuildingAgeFilter();
+    updateBuildingAgeCount();
+});
 
 function updateBuildingAgeFilter(){
+    if(map.getLayer('buildingAge')) map.setFilter('buildingAge', yearFilter('Year', constructionRange));
+}
 
-    if(!map.getLayer('buildingAge')){
-        return;
+function sumYearRange(entries, range){
+    const [lo, hi] = range();
+    let total = 0;
+    for(const [year, amount] of entries){
+        if(Number(year) >= lo && Number(year) <= hi && Number.isFinite(Number(amount))) total += Number(amount);
     }
-
-    const selectedYear =
-        Number(buildingAgeYear.value);
-
-    map.setFilter(
-        'buildingAge',
-        [
-            'all',
-            [
-                '>',
-                [
-                    'to-number',
-                    [
-                        'get',
-                        'Year'
-                    ]
-                ],
-                0
-            ],
-            [
-                '<=',
-                [
-                    'to-number',
-                    [
-                        'get',
-                        'Year'
-                    ]
-                ],
-                selectedYear
-            ]
-        ]
-    );
-
+    return total;
 }
 
 function updateBuildingAgeCount(){
-
-    if(!buildingAgeHeritageSummary){
-        buildingAgeCountValue.textContent =
-            '—';
-        return;
-    }
-
-    const selectedYear =
-        Number(buildingAgeYear.value);
-
-    buildingAgeCountValue.textContent =
-        countYearsUpTo(
-            getBuildingAgeYears(),
-            selectedYear
-        ).toLocaleString();
-
+    const counts = buildingAgeHeritageSummary?.year_counts;
+    buildingAgeCountValue.textContent = counts ?
+        sumYearRange(Object.entries(counts), constructionRange).toLocaleString() : '—';
 }
-
-function scheduleBuildingAgeUpdate(){
-
-    if(buildingAgeFilterFrame){
-
-        cancelAnimationFrame(
-            buildingAgeFilterFrame
-        );
-
-    }
-
-    buildingAgeFilterFrame =
-        requestAnimationFrame(() => {
-
-            buildingAgeFilterFrame =
-                null;
-
-            updateBuildingAgeFilter();
-            updateBuildingAgeCount();
-
-        });
-
-}
-
-buildingAgeYear.addEventListener(
-    'input',
-    (e) => {
-
-        const selectedYear =
-            Number(e.target.value);
-
-        buildingAgeYearValue.textContent =
-            selectedYear;
-
-        scheduleBuildingAgeUpdate();
-
-    }
-);
 
 // =====================================================
 // URBAN FABRIC — HERITAGE
@@ -10720,157 +10193,33 @@ grade3Toggle.addEventListener(
 // Reclaimed Slider
 // -----------------------------------------------------
 
-function updateReclamation(){
+const reclamationRange = bindYearRange('reclamation', reclamationYearValue, updateReclamation);
+let reclamationAreas, reclamationRead;
 
-    const selectedYear =
-        Number(
-            reclamationSlider.value
-        );
-
-
-    // Update displayed year
-
-    reclamationYearValue.textContent =
-        selectedYear;
-
-
-// -----------------------------------------------------
-// Update reclaimed fill
-// -----------------------------------------------------
-
-    if(
-        map.getLayer(
-            'reclaimed'
-        )
-    ){
-
-        map.setFilter(
-            'reclaimed',
-
-            [
-                '<=',
-
-                [
-                    'to-number',
-                    [
-                        'get',
-                        'year'
-                    ]
-                ],
-
-                selectedYear
-            ]
-
-        );
-
-    }
-
-
-// -----------------------------------------------------
-// Update reclaimed outline
-// -----------------------------------------------------
-
-    if(
-        map.getLayer(
-            'reclaimed-outline'
-        )
-    ){
-
-        map.setFilter(
-            'reclaimed-outline',
-
-            [
-                '<=',
-
-                [
-                    'to-number',
-                    [
-                        'get',
-                        'year'
-                    ]
-                ],
-
-                selectedYear
-            ]
-
-        );
-
-    }
-
-
-// -----------------------------------------------------
-// Reclaimed Area Calculation
-// -----------------------------------------------------
-
-    const features =
-        map.querySourceFeatures(
-            'reclaimed'
-        );
-
-
-    let totalArea = 0;
-
-
-    features.forEach(
-        feature => {
-
-            const year =
-                Number(
-                    feature.properties.year
-                );
-
-
-            const area =
-                Number(
-                    feature
-                        .properties
-                        .reclamation_area_sqm
-                );
-
-
-            if(
-
-                year <= selectedYear &&
-
-                Number.isFinite(area)
-
-            ){
-
-                totalArea += area;
-
-            }
-
-        }
-    );
-
-
-    reclamationAreaValue.textContent =
-        (
-            totalArea / 1000000
-        ).toFixed(1) +
-        ' km²';
-
+function updateReclamationArea(){
+    reclamationAreaValue.textContent = reclamationAreas ?
+        (sumYearRange(reclamationAreas, reclamationRange) / 1e6).toFixed(1) + ' km²' : '—';
 }
 
-
-// -----------------------------------------------------
-// Slider interaction
-// -----------------------------------------------------
-
-reclamationSlider.addEventListener(
-    'input',
-    updateReclamation
-);
-
-
-// -----------------------------------------------------
-// Initialise once map is idle
-// -----------------------------------------------------
-
-map.once(
-    'idle',
-    updateReclamation
-);
+function updateReclamation(){
+    const filter = yearFilter('year', reclamationRange);
+    for(const id of ['reclaimed', 'reclaimed-outline']){
+        if(map.getLayer(id)) map.setFilter(id, filter);
+    }
+    updateReclamationArea();
+    const source = map.getSource('reclaimed');
+    if(!source || !reclaimedToggle.checked || reclamationAreas || reclamationRead) return;
+    // Use each original feature once. Render tiles can duplicate or clip a polygon.
+    reclamationRead = source.getData().then(data => {
+        if(!Array.isArray(data?.features)) return;
+        reclamationAreas = new Map();
+        for(const {properties} of data.features){
+            const year = Number(properties?.year), area = Number(properties?.reclamation_area_sqm);
+            if(Number.isFinite(area)) reclamationAreas.set(year, (reclamationAreas.get(year) || 0) + area);
+        }
+        updateReclamationArea();
+    }).catch(() => { reclamationAreaValue.textContent = '—'; }).finally(() => { reclamationRead = null; });
+}
 
 
 // =====================================================
@@ -11901,7 +11250,7 @@ updateStatus();
     const mq = window.matchMedia('(max-width:900px)');
     const entries = [
         {key:'fabric', label:'FABRIC', section:document.getElementById('fabricSection'), icon:'assets/Fabric_Icon.png'},
-        {key:'analysis', label:'ANALYSIS', section:document.getElementById('analysisSection'), icon:'assets/Analysis_Icon.png'},
+        {key:'analysis', label:'Lenses', section:document.getElementById('analysisSection'), icon:'assets/Analysis_Icon.png'},
         {key:'market', label:'MARKET', section:document.getElementById('marketSection'), icon:'assets/Market_Icon.png'}
     ].filter(x => x.section);
     if(entries.length !== 3) return;
@@ -11973,8 +11322,8 @@ updateStatus();
         panel.dataset.mobileSheetTab=key;
         panel.classList.toggle('mobile-sheet-map-active',key==='map');
 
-        for(const [tabKey,button] of tabButtons){
-            const active=tabKey===key;
+        for(const button of tabs.querySelectorAll('[data-mobile-sheet-tab]')){
+            const active=button.dataset.mobileSheetTab===key;
             button.classList.toggle('active',active);
             button.setAttribute('aria-selected',String(active));
             button.tabIndex=active ? 0 : -1;
@@ -12032,9 +11381,9 @@ updateStatus();
         panel.classList.remove('mobile-control-sheet-v2','mobile-sheet-tall','mobile-sheet-map-active');
         panel.removeAttribute('data-mobile-sheet-tab');
         launcher.classList.remove('mobile-sheet-launcher');
-        for(const entry of entries){
-            entry.section.classList.remove('mobile-sheet-active');
-            entry.section.removeAttribute('aria-hidden');
+        for(const section of panelScroll.querySelectorAll(':scope > .mode-panel')){
+            section.classList.remove('mobile-sheet-active');
+            section.removeAttribute('aria-hidden');
         }
         basemap.classList.remove('mobile-sheet-active');
         panelScroll.classList.remove('mobile-sheet-active');
@@ -12057,13 +11406,17 @@ updateStatus();
     }
 
     tabs.addEventListener('keydown',event => {
-        if(!['ArrowLeft','ArrowRight'].includes(event.key)) return;
-        const keys=tabSpecs.map(x => x.key);
-        const index=keys.indexOf(activeKey);
-        const delta=event.key==='ArrowRight' ? 1 : -1;
-        const next=keys[(index+delta+keys.length)%keys.length];
+        const buttons = Array.from(tabs.querySelectorAll('[role="tab"]:not([disabled])'));
+        const index = buttons.indexOf(event.target);
+        if(index < 0) return;
+        const last = buttons.length - 1;
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? last :
+            event.key === 'ArrowLeft' ? (index + last) % buttons.length :
+            event.key === 'ArrowRight' ? (index + 1) % buttons.length : null;
+        if(next === null) return;
         event.preventDefault();
-        setActive(next,true);
+        buttons[next].click();
+        buttons[next].focus();
     });
 
     grip.addEventListener('click',()=>setTall(!panel.classList.contains('mobile-sheet-tall')));
@@ -12172,8 +11525,7 @@ updateStatus();
     }
 
     function openPanelShell(){
-        const btn = $('#panelMinimize');
-        if(panelIsMinimised() && btn) btn.click();
+        workspace.setControls(true);
     }
 
     function isCollapsed(section){
@@ -12355,8 +11707,8 @@ updateStatus();
         const options = Array.from(select.options).filter(allowedAnalysisOption);
         const lensGroup = document.createElement('optgroup');
         const evidenceGroup = document.createElement('optgroup');
-        lensGroup.label = 'LENSES — derived interpretations';
-        evidenceGroup.label = 'EVIDENCE & INDICATORS — inspect the basis';
+        lensGroup.label = 'Urban Genetics Lenses';
+        evidenceGroup.label = 'Evidence and supporting indicators';
         select.innerHTML = '';
         options.forEach(option => {
             if(option.value === 'Capacity Opportunity') option.textContent = 'Capacity Context';
@@ -12365,16 +11717,9 @@ updateStatus();
         });
         select.append(lensGroup,evidenceGroup);
         const label = $('#analysisSelectorControl .section-label');
-        if(label) label.textContent = 'Choose a Lens or inspect its evidence:';
-        if(!$('#ugaOutputRoleGuide')){
-            const guide = document.createElement('div');
-            guide.id = 'ugaOutputRoleGuide';
-            guide.className = 'uga-output-role-guide';
-            guide.innerHTML = '<span data-role="lens"><strong>Lens</strong> creates a question-led interpretation.</span><span data-role="evidence"><strong>Evidence</strong> shows a source or supporting condition.</span>';
-            select.after(guide);
-        }
+        if(label) label.textContent = 'Map reading';
         const desc = $('#analysisSection .mode-description');
-        if(desc) desc.textContent = 'Questions explored through connected evidence — with the supporting basis kept visible.';
+        if(desc) desc.textContent = 'Compare urban character, development pressure and strategic conditions.';
         const title = $('#analysisSection .mode-title');
         if(title) title.textContent = 'Lenses';
         const info = $('#analysisSection .info-trigger[data-info-key="analysis"]');
@@ -12383,7 +11728,7 @@ updateStatus();
             info.setAttribute('title','About Lenses');
         }
         const master = $('#analysisSection .analysis-toggle span');
-        if(master) master.textContent = 'Show selected Lens or evidence';
+        if(master) master.textContent = 'Show this reading on the map';
         $('#analysisSelectorControl')?.classList.add('uga-selector-block');
         $('#analysisControls')?.classList.add('uga-selector-block','uga-planning-selector-block');
         select.classList.add('uga-domain-select');
@@ -12968,14 +12313,8 @@ updateStatus();
     function bindDemographicsMapClick(){
         if(demographicsMapClickBound || typeof map === 'undefined' || !map) return;
         demographicsMapClickBound = true;
-        map.on('click', (e) => {
-            if(!demographicsState.visible) return;
-            if(!map.getLayer(DEMOGRAPHICS_LAYER_ID)) return;
-            const feature = map.queryRenderedFeatures(e.point,{layers:[DEMOGRAPHICS_LAYER_ID]})[0] || null;
-            if(!feature) return;
-            if(typeof showPopup === 'function') showPopup(feature,e.point,null);
-            if(typeof marketRenderFeature === 'function') setTimeout(() => marketRenderFeature(feature),0);
-        });
+        // Population is included by the unified place handler.
+
     }
 
     function initialiseDemographicsRenderer(){
@@ -13010,12 +12349,36 @@ updateStatus();
     }
 
     function normaliseMarketOpacityRange(){
-        marketOpacitySliders().forEach(input => {
-            const max = Number(input.max || 100);
-            // Current Market Context opacity uses percent units and was capped
-            // at 30. Lift that presentation cap without changing its renderer.
-            if(max > 1 && max < 100) input.max = '100';
-        });
+        const input =
+            marketContextOpacity ||
+            $('#marketContextOpacity');
+
+        if(!input) return;
+
+        // Market Context uses literal percentage units.
+        // Preserve the original public contract:
+        // 0–60% range, 30% default.
+        input.min = '0';
+        input.max = '60';
+        input.step = '1';
+
+        const current =
+            Number(input.value);
+
+        if(
+            !Number.isFinite(current) ||
+            current < 0 ||
+            current > 60
+        ){
+            input.value = '30';
+
+            input.dispatchEvent(
+                new Event(
+                    'input',
+                    {bubbles:true}
+                )
+            );
+        }
     }
 
     function syncMarketVisibilityToggle(){
@@ -13322,6 +12685,7 @@ updateStatus();
         b.dataset.mobileSheetTab = key;
         b.setAttribute('role','tab');
         b.setAttribute('aria-selected','false');
+        b.tabIndex = -1;
         b.innerHTML = `<img class="uga-mobile-domain-icon" src="${iconSrc}" alt="" aria-hidden="true"><span>${label}</span>`;
         return b;
     }
@@ -13352,6 +12716,7 @@ updateStatus();
             const active = tab.dataset.mobileSheetTab === key;
             tab.classList.toggle('active', active);
             tab.setAttribute('aria-selected', String(active));
+            tab.tabIndex = active ? 0 : -1;
         });
         $$('#panelScroll > .mode-panel').forEach(section => {
             const active = section === target;
@@ -13439,7 +12804,10 @@ updateStatus();
     function activateStart(key){
         openPanelShell();
         if(key === 'search'){
-            if(MOBILE_QUERY.matches) $('#panel')?.classList.add('panel-minimized');
+            if(MOBILE_QUERY.matches){
+                $('#panel')?.classList.add('panel-minimized');
+                setV2AddressSearchExpanded(true);
+            }
             const input = $('#v2AddressSearchInput');
             input?.focus({preventScroll:true});
             input?.select?.();
@@ -13454,6 +12822,20 @@ updateStatus();
             activateTheme(ugs,'analysis');
             if(MOBILE_QUERY.matches) mobileSelect('analysis');
             else collapseOtherDesktopSections($('#analysisSection'));
+        } else if(key === 'mobility'){
+            const section = $('#ugMobilityCitywideSection');
+            if(MOBILE_QUERY.matches) mobileSelect('mobility');
+            else if(section){
+                const toggle = section.querySelector('[data-expand]');
+                if(toggle?.getAttribute('aria-expanded') !== 'true') toggle?.click();
+                revealRailPanel(section);
+            }
+        } else if(key === 'climate'){
+            if(MOBILE_QUERY.matches) mobileSelect('climate');
+            else activateDesktopSection($('#climateSection'));
+        } else if(key === 'market-sources'){
+            if(MOBILE_QUERY.matches) mobileSelect('market');
+            else activateDesktopSection($('#marketSection'));
         } else if(key === 'market'){
             setChecked(analysisToggle(), false);
             chooseMarketDefault();
@@ -13482,34 +12864,23 @@ updateStatus();
         }
     }
 
-    function rebuildWelcome(){
+    function bindWelcomeRoutes(){
         const content = $('#welcomePanel .welcome-content');
-        const footer = $('#welcomePanel .welcome-footer');
-        const subtitle = $('#welcomePanel .welcome-subtitle');
-        const closeButton = $('#welcomeCloseButton');
-        if(!content || content.dataset.ugaIaWelcome === 'true') return;
-        content.dataset.ugaIaWelcome = 'true';
-        const title = $('#welcomeTitle');
-        if(title) title.textContent = 'See the city through a different lens.';
-        if(subtitle) subtitle.textContent = '852LAB · Powered by Urban Genetics';
-        content.innerHTML = `
-            <p class="uga-welcome-lead"><strong>852LAB connects evidence about how Hong Kong is built, inhabited, connected and changing — then uses Urban Genetics to reveal relationships that no single dataset shows.</strong></p>
-            <p class="uga-welcome-prompt">Start with a place, a Lens or the evidence behind it. You can move between them at any time.</p>
-            <div class="uga-welcome-choices" role="group" aria-label="Choose where to start">
-                <button type="button" class="uga-welcome-choice" data-uga-start="search"><span class="uga-choice-title"><span class="uga-choice-heading">Find a place</span></span><span class="uga-choice-copy">Search an address, Building or Lot and follow its connections.</span></button>
-                <button type="button" class="uga-welcome-choice" data-uga-start="analysis"><span class="uga-choice-title"><span class="uga-choice-heading"><img class="uga-choice-icon" src="assets/Analysis_Icon.png" alt="">Explore a Lens</span></span><span class="uga-choice-copy">Ask what connected evidence allows 852LAB to learn about a place.</span></button>
-                <button type="button" class="uga-welcome-choice" data-uga-start="fabric"><span class="uga-choice-title"><span class="uga-choice-heading"><img class="uga-choice-icon" src="assets/Fabric_Icon.png" alt="">Inspect evidence</span></span><span class="uga-choice-copy">Explore the physical, demographic, planning and market basis behind the analyses.</span></button>
-            </div>
-            <p class="uga-welcome-caveat"><strong>Evidence</strong> shows what the sources tell us. <strong>Lenses</strong> create question-led interpretations from relationships between sources. Dates, scales and coverage vary, so use the Atlas to investigate rather than as a precise determination about an individual property.</p>
-        `;
-        if(closeButton) closeButton.textContent = 'Explore map';
-        footer?.classList.add('uga-welcome-footer');
-        $$('.uga-welcome-choice[data-uga-start]', content).forEach(button => {
-            button.addEventListener('click', () => {
-                const key = button.dataset.ugaStart;
-                // Let the existing close handler persist "Do not show again".
-                $('#welcomeCloseButton')?.click();
-                requestAnimationFrame(() => activateStart(key));
+        content?.addEventListener('click', event => {
+            const choice = event.target.closest('[data-uga-start]');
+            if(!choice) return;
+            closeWelcome();
+            const key = choice.dataset.ugaStart;
+            activateStart(key);
+            if(key === 'search') return;
+            requestAnimationFrame(() => {
+                if(MOBILE_QUERY.matches){
+                    $('.mobile-sheet-tab[aria-selected="true"]')?.focus({preventScroll:true});
+                }else{
+                    const sections = {climate:'climateSection', demographics:'demographicsSection', analysis:'analysisSection', fabric:'fabricSection', 'market-sources':'marketSection', mobility:'ugMobilityCitywideSection'};
+                    const section = document.getElementById(sections[key]);
+                    nativePanelToggle(section)?.focus({preventScroll:true});
+                }
             });
         });
     }
@@ -13609,7 +12980,7 @@ updateStatus();
         initialiseDemographicsRenderer();
         setTimeout(() => { initialiseDomainOpacity(); normaliseDomainIconScale(); ensureMarketVisibilityControl(); normaliseMarketOpacityRange(); syncMarketVisibilityToggle(); initialiseMarketViewPresentation(); }, 0);
         watchMarketControls();
-        rebuildWelcome();
+        bindWelcomeRoutes();
         exposeDebugState();
 
         returningVisitorDefault();

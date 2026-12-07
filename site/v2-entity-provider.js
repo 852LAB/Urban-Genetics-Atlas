@@ -9,8 +9,8 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function createProvider(root){
     'use strict';
 
-    const VERSION='V2_ENTITY_SEARCH_PROVIDER_V0_1';
-    const DEFAULT_BASE='https://pub-c831f6efbc4341068a1653dcf6c592b9.r2.dev/v2/entity-market-demographics/v0.1/';
+    const VERSION='V2_ENTITY_SEARCH_PROVIDER_V0_1_1';
+    const DEFAULT_BASE='https://pub-c831f6efbc4341068a1653dcf6c592b9.r2.dev/releases/V2RC-20261106T052258Z/v2/entity-market-demographics/v0.1.2/';
     const cache={manifest:null,search:new Map(),compact:new Map(),entity:new Map(),hex:new Map()};
 
     function config(){ return root?.UGA_V2_SITE_CONFIG?.entities||{}; }
@@ -108,15 +108,28 @@
         return records;
     }
     function recordText(record){
-        return normalise([record.id,record.name_en,record.name_zh,record.address,record.lot_id,...(record.lot_ids||[])].filter(Boolean).join(' '));
+        return normalise([
+            record.id,
+            record.name_en,
+            record.name_zh,
+            record.address,
+            record.lot_display_name,
+            record.lot_id,
+            ...(record.lot_ids||[])
+        ].filter(Boolean).join(' '));
     }
     function score(record,query){
         const q=normalise(query); const text=recordText(record); const id=normalise(record.id);
         const nameEn=normalise(record.name_en); const nameZh=normalise(record.name_zh);
         const address=normalise(record.address); const lotIds=(record.lot_ids||[]).map(normalise);
+        const lotDisplayName=normalise(record.lot_display_name);
+
         if(q===id||lotIds.includes(q)||normalise(record.lot_id)===q) return 1000;
+        if(q===lotDisplayName) return 990;
         if(q===nameEn||q===nameZh||q===address) return 960;
+        if(lotDisplayName&&lotDisplayName.startsWith(q)) return 920;
         if(nameEn.startsWith(q)||nameZh.startsWith(q)||address.startsWith(q)) return 900;
+
         const queryTokens=tokens(q);
         if(!queryTokens.every(term=>text.split(' ').some(token=>token.startsWith(term)))) return -1;
         return 700+queryTokens.length*20-(text.length/1000);
@@ -124,20 +137,48 @@
     function candidate(key,record,query){
         const type=key.startsWith('l:')?'lot':'building';
         const q=normalise(query); const address=normalise(record.address);
-        const matchType=type==='lot'?'lot_id':address && tokens(q).every(term=>address.includes(term))?'address':q===normalise(record.id)?'building_csuid':'building_name';
+        const lotDisplayName=clean(record.lot_display_name);
+        const lotClass=clean(record.lot_class);
+
+        const matchType=type==='lot'
+            ? (q===normalise(lotDisplayName)?'alias':'lot_id')
+            : address && tokens(q).every(term=>address.includes(term))
+                ? 'address'
+                : q===normalise(record.id)
+                    ? 'building_csuid'
+                    : 'building_name';
+
         const primary=type==='lot'
-            ? (record.lot_id?`Lot ${record.lot_id}`:`Lot ${record.id}`)
+            ? (lotDisplayName||(record.lot_id?`Lot ${record.lot_id}`:`Lot ${record.id}`))
             : (record.name_en||record.name_zh||record.address||`Building ${record.id}`);
+
         const secondary=type==='lot'
-            ? `LotCSUID ${record.id}`
+            ? (
+                lotDisplayName
+                    ? [
+                        lotClass,
+                        record.lot_id?`Lot ${record.lot_id}`:`LotCSUID ${record.id}`
+                    ].filter(Boolean).join(' · ')
+                    : `LotCSUID ${record.id}`
+              )
             : (record.address||record.name_zh||`BuildingCSUID ${record.id}`);
+
         return {
             search_record_id:key,entity_type:type,entity_id:String(record.id),
             building_csuid:type==='building'?String(record.id):null,
-            lot_csuid:type==='lot'?String(record.id):null,lot_id:type==='lot'?clean(record.lot_id):null,
-            match_type:matchType,display_label_en:primary,display_label_zh:type==='building'?clean(record.name_zh):null,
-            secondary_label:secondary,longitude:numeric(record.longitude),latitude:numeric(record.latitude),
-            ambiguity_state:'resolved_candidate',source:'V2_ENTITY_MARKET_DEMOGRAPHICS_BROWSER_V0_1',method_version:VERSION
+            lot_csuid:type==='lot'?String(record.id):null,
+            lot_id:type==='lot'?clean(record.lot_id):null,
+            lot_display_name:type==='lot'?lotDisplayName:null,
+            lot_class:type==='lot'?lotClass:null,
+            match_type:matchType,
+            display_label_en:primary,
+            display_label_zh:type==='building'?clean(record.name_zh):null,
+            secondary_label:secondary,
+            longitude:numeric(record.longitude),
+            latitude:numeric(record.latitude),
+            ambiguity_state:'resolved_candidate',
+            source:'V2_ENTITY_MARKET_DEMOGRAPHICS_BROWSER_V0_1_2',
+            method_version:VERSION
         };
     }
     async function search(query,options={}){
@@ -155,7 +196,7 @@
         const limit=Math.max(1,Math.min(Number(options.limit)||10,25));
         return matches.map(key=>({key,record:previews.get(key)})).filter(item=>item.record)
             .map(item=>({...item,score:score(item.record,query)})).filter(item=>item.score>=0)
-            .sort((a,b)=>b.score-a.score||String(a.record.name_en||a.record.lot_id||a.record.id).localeCompare(String(b.record.name_en||b.record.lot_id||b.record.id)))
+            .sort((a,b)=>b.score-a.score||String(a.record.name_en||a.record.lot_display_name||a.record.lot_id||a.record.id).localeCompare(String(b.record.name_en||b.record.lot_display_name||b.record.lot_id||b.record.id)))
             .slice(0,limit).map(item=>candidate(item.key,item.record,query));
     }
 
@@ -173,7 +214,11 @@
     }
     async function enrichEntity(entity,options={}){
         const previews=await compactRecords(relatedKeys(entity),options);
-        const hexes=(entity.hexes||[]).map((row,index)=>({
+        const hexRows=[...(entity.hexes||[])];
+        const measured=key=>hexRows.every(row=>row[key]!=null && Number.isFinite(Number(row[key])));
+        const rank=measured('overlap_m2')?'overlap_m2':measured('share')?'share':null;
+        if(rank) hexRows.sort((a,b)=>Number(b[rank])-Number(a[rank]));
+        const hexes=hexRows.map((row,index)=>({
             ...row,hexId:String(row.id),id:String(row.id),type:'hex',primary:index===0,
             relationshipRole:'POLYGON_INTERSECTION',relationshipShare:row.share,
             relationshipShareRelated:row.share_related??row.share_entity??null,
@@ -183,7 +228,9 @@
             const lots=(entity.lots||[]).map(row=>{
                 const preview=previews.get(`l:${row.id}`)||{};
                 return {...row,id:String(row.id),type:'lot',lotCsuid:String(row.id),lotId:row.lot_id||preview.lot_id||null,
-                    displayLabelEn:row.lot_id||preview.lot_id?`Lot ${row.lot_id||preview.lot_id}`:`Lot ${row.id}`,
+                    lotDisplayName:preview.lot_display_name||null,
+                    lotClass:preview.lot_class||null,
+                    displayLabelEn:preview.lot_display_name||(row.lot_id||preview.lot_id?`Lot ${row.lot_id||preview.lot_id}`:`Lot ${row.id}`),
                     relationshipRole:'POLYGON_INTERSECTION',relationshipShare:row.share,
                     relationshipShareRelated:row.share_related??row.share_entity??null,overlapM2:row.overlap_m2??null};
             });
@@ -196,13 +243,21 @@
                 relationshipRole:'POLYGON_INTERSECTION',relationshipShare:row.share,
                 relationshipShareRelated:row.share_related??row.share_entity??null,overlapM2:row.overlap_m2??null};
         });
-        return {entity,buildings,lots:[entity],hexes};
+        const lotEntity={
+            ...entity,
+            lotCsuid:String(entity.id),
+            lotId:entity.lot_id||null,
+            lotDisplayName:entity.lot_display_name||null,
+            lotClass:entity.lot_class||null,
+            displayLabelEn:entity.lot_display_name||(entity.lot_id?`Lot ${entity.lot_id}`:`Lot ${entity.id}`)
+        };
+        return {entity:lotEntity,buildings,lots:[lotEntity],hexes};
     }
     async function resolveEntity(type,id,options={}){
         if(!['building','lot'].includes(type)) throw new Error(`Unsupported entity type: ${type}`);
         const entity=await fullEntity(type,String(id),options);
         const enriched=await enrichEntity(entity,options);
-        return {...enriched,primaryHexId:enriched.hexes[0]?.id||null,source:'V2_ENTITY_MARKET_DEMOGRAPHICS_BROWSER_V0_1',methodVersion:VERSION};
+        return {...enriched,primaryHexId:enriched.hexes[0]?.id||null,source:'V2_ENTITY_MARKET_DEMOGRAPHICS_BROWSER_V0_1_2',methodVersion:VERSION};
     }
     async function resolveHex(hexId,options={}){
         const id=String(hexId); const shard=await idShard(id); const payload=await hexShard(shard,options.signal);
@@ -210,8 +265,8 @@
         const keys=[...(raw.buildings||[]).slice(0,36).map(row=>`b:${row.id}`),...(raw.lots||[]).slice(0,36).map(row=>`l:${row.id}`)];
         const previews=await compactRecords(keys,options);
         const buildings=(raw.buildings||[]).map(row=>{const p=previews.get(`b:${row.id}`)||{};return {...row,id:String(row.id),type:'building',buildingCsuid:String(row.id),displayLabelEn:p.name_en||p.address||`Building ${row.id}`,displayLabelZh:p.name_zh||null,relationshipRole:'POLYGON_INTERSECTION',relationshipShare:row.share,relationshipShareRelated:row.share_entity??null,overlapM2:row.overlap_m2??null};});
-        const lots=(raw.lots||[]).map(row=>{const p=previews.get(`l:${row.id}`)||{};return {...row,id:String(row.id),type:'lot',lotCsuid:String(row.id),lotId:p.lot_id||null,displayLabelEn:p.lot_id?`Lot ${p.lot_id}`:`Lot ${row.id}`,relationshipRole:'POLYGON_INTERSECTION',relationshipShare:row.share,relationshipShareRelated:row.share_entity??null,overlapM2:row.overlap_m2??null};});
-        return {entity:{id,type:'hex'},buildings,lots,hexes:[{id,type:'hex',hexId:id,primary:true}],primaryHexId:id,source:'V2_ENTITY_MARKET_DEMOGRAPHICS_BROWSER_V0_1',methodVersion:VERSION};
+        const lots=(raw.lots||[]).map(row=>{const p=previews.get(`l:${row.id}`)||{};return {...row,id:String(row.id),type:'lot',lotCsuid:String(row.id),lotId:p.lot_id||null,lotDisplayName:p.lot_display_name||null,lotClass:p.lot_class||null,displayLabelEn:p.lot_display_name||(p.lot_id?`Lot ${p.lot_id}`:`Lot ${row.id}`),relationshipRole:'POLYGON_INTERSECTION',relationshipShare:row.share,relationshipShareRelated:row.share_entity??null,overlapM2:row.overlap_m2??null};});
+        return {entity:{id,type:'hex'},buildings,lots,hexes:[{id,type:'hex',hexId:id,primary:true}],primaryHexId:id,source:'V2_ENTITY_MARKET_DEMOGRAPHICS_BROWSER_V0_1_2',methodVersion:VERSION};
     }
     async function resolve(candidate,options={}){
         const type=candidate.entityType||candidate.entity_type||(candidate.lotCsuid||candidate.lot_csuid?'lot':'building');

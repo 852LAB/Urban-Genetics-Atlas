@@ -36,31 +36,31 @@
         const active=focus||selection?.initialFocus;
         if(!selection||!active) throw new Error('Selection and report focus are required.');
         const provider=services.entityProvider;
-        let relation=null;
-        if(provider){
-            relation=active.type==='hex'
-                ? await provider.resolveHex(active.id)
-                : await provider.resolveEntity(active.type,active.id);
+        const related = !provider ? null : active.type==='hex'
+            ? provider.resolveHex(active.id) : provider.resolveEntity(active.type,active.id);
+        function context(id){
+            const area=hexRecord(id,services.hexProvider,services.hexBinding,services.fieldAdapter).then(record=>{
+                services.onAreaRecord?.(record,relation?.entity,id);
+                return record;
+            });
+            return Promise.all([area,
+                climateRecord(id,services.climateProvider)]);
         }
-        const primaryHexId=active.type==='hex'
-            ? String(active.id)
-            : String(relation?.primaryHexId||selection.primaryHexId||'')||null;
-        const [record,climate]=await Promise.all([
-            hexRecord(
-                primaryHexId,
-                services.hexProvider,
-                services.hexBinding,
-                services.fieldAdapter
-            ),
-            climateRecord(
-                primaryHexId,
-                services.climateProvider
-            )
-        ]);
+        let relation, primaryHexId, record, climate;
+        if(active.type==='hex'){
+            primaryHexId=String(active.id);
+            [relation,[record,climate]]=await Promise.all([related,context(primaryHexId)]);
+        }else{
+            relation=await related;
+            primaryHexId=String(relation?.primaryHexId||'')||null;
+            [record,climate]=await context(primaryHexId);
+        }
+        const sameOrigin=active.type===selection.initialFocus?.type && active.id===selection.initialFocus.id;
+        const original=sameOrigin ? selection.entities : null;
         const entities={
-            buildings:mergeRows(relation?.buildings,selection.entities?.buildings),
-            lots:mergeRows(relation?.lots,selection.entities?.lots),
-            hexes:mergeRows(relation?.hexes,selection.entities?.hexes)
+            buildings:mergeRows(relation?.buildings,original?.buildings),
+            lots:mergeRows(relation?.lots,original?.lots),
+            hexes:mergeRows(relation?.hexes,original?.hexes)
         };
         return Object.freeze({
             ...selection,
@@ -68,6 +68,7 @@
             primaryHexId,
             hexId:primaryHexId,
             record,
+            place:sameOrigin ? selection.place : {},
             climateRecord:climate,
             climateState:!primaryHexId?'not_connected':climate?'loaded':'no_context',
             activeEntity:relation?.entity||null,

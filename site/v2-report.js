@@ -6,7 +6,19 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this,function createUGAV2Report(root){
     'use strict';
 
-    const VERSION='V2_ENTITY_REPORT_V0_8_0';
+    // Trim each edge locally so short and coincident readings stay well defined.
+    function roundedProfilePath(points,trim=4){
+        const vertices=points.map(([x,y],i)=>{
+            const toward=([tx,ty])=>{
+                const distance=Math.hypot(tx-x,ty-y);
+                const t=distance?Math.min(trim/distance,0.32):0;
+                return [x+(tx-x)*t,y+(ty-y)*t].map(n=>n.toFixed(2)).join(' ');
+            };
+            return {before:toward(points[(i+points.length-1)%points.length]),at:[x,y].join(' '),after:toward(points[(i+1)%points.length])};
+        });
+        return vertices.map(({before,at,after},i)=>(i?'L':'M')+before+'Q'+at+' '+after).join('')+'Z';
+    }
+    const VERSION='V2_ENTITY_REPORT_V0_8_1';
     const UGS_SIGNATURES=Object.freeze({
         TC:Object.freeze({name:'TRANSFORMING CORE',colour:'#D25B48'}),
         EC:Object.freeze({name:'EMERGING CHANGE',colour:'#D89A43'}),
@@ -100,6 +112,60 @@
         });
     }
 
+    function buildingMobilityContext(focus){
+        if(focus.type!=='building') return null;
+        const provider=root?.UGA_V2_MOBILITY_CONTEXT;
+        const unavailable={state:'NOT_CONNECTED',record:null,access_state:'UNASSESSED',access_measures:{building_entrance:null,building_network_attachment:null,physical_access:null,wheelchair_suitability:null,walking_time:null,operating_reach:null}};
+        if(typeof provider?.lookupBuildingMobilityContext!=='function') return unavailable;
+        if(typeof focus.id!=='string') return {...unavailable,state:'NOT_ASSESSED',coverage:'OUTSIDE_QA_COHORT'};
+        try{return provider.lookupBuildingMobilityContext(focus.id)}
+        catch(error){return unavailable}
+    }
+
+    function buildingMobilityReport(model){
+        const context=model.mobilityContext;
+        const r=context?.coverage==='IN_QA_COHORT'&&context.record?.identity?.building_csuid===model.focus.id?context.record:null;
+        const title=sectionTitle('MOBILITY','Pedestrian network context');
+        const access=metricGrid([
+            metric('Building entrance','Unassigned'),
+            metric('Walking time','Not assessed'),
+            metric('Wheelchair suitability','Not assessed')
+        ]);
+        if(!r) return `${title}${card('Mobility assessment',access+note(context?.state==='NOT_CONNECTED'?'The Mobility context component is not connected. Building access remains unassessed.':'Mobility context has not been assessed for this Building. The current internal pilot covers three QA examples.','caution'))}`;
+        const nearest=r.nearest_source_link_observation,network=r.nearby_network;
+        const gap=numeric(nearest.planar_gap_m);
+        const gapLabel=gap===null?'Not assessed':gap===0?'0 m':gap<0.01?'<0.01 m':`${number(gap,2)} m`;
+        const grade=numeric(nearest.xyz_peak_piece_grade_pct);
+        const metrics=metricGrid([
+            metric('Gap to nearest source link',gapLabel,'planar footprint proximity'),
+            metric('Peak piece gradient of that link',grade===null?'Not assessed':`${number(grade,2)}%`,'complete original XYZ source geometry'),
+            metric('Source links in evidence window',number(network.source_links,0),'full footprint bounds plus 250 m'),
+            metric('Retained QA footprint',metres(r.footprint.area_m2,2))
+        ]);
+        const hexes=metricGrid(r.hex_relationships.map(x=>metric(`Hex ${x.Hex_ID}`,`${number(100*x.Share_of_Building,4)}%`,'share of retained footprint')));
+        let viewer='site/mobility-context-qa/v0.1/mobility_context_component_preview.html';
+        try{viewer=new URL(viewer,root?.document?.baseURI||root?.location?.href).href}catch(error){}
+        const source=`Nearest source reference: ${nearest.source_namespace} route ${nearest.source_route_id}${nearest.source_context_label_en?` (${nearest.source_context_label_en})`:''}. Source labels describe the route context, not this Building's name or address.`;
+        const evidence=`<details class="v2-report-technical"><summary>Retained Mobility evidence</summary>${hexes}${note('Every retained QA Hex relationship is shown. These shares do not allocate network access or source-node reach to the Building.')}${note(source)}${note(`The completed native BuildingID query found ${r.native_building_reference.matched_source_route_count} literal route references in the pinned provider layer. This is a reference-query count, not zero access or evidence that an entrance is absent.`)}<p><a href="${escapeHtml(viewer)}" target="_blank" rel="noopener">Open the three-example geometry and source diagnostics</a></p></details>`;
+        return `${title}${card('Internal QA context · three-building pilot',metrics+note(`${network.recorded_stair_links} recorded stair links and ${network.recorded_mechanical_links} recorded mechanical links occur in this evidence window. The QA selection labels do not establish building use or representativeness.`)+note('Proximity and source-link gradients do not assign an entrance, establish physical or permitted access, or measure reach from this Building.','caution')+access+evidence)}`;
+    }
+
+    function placeLocation(record, district){
+        const names=[];
+        const seen=new Set();
+        const planArea=root?.UGA_V2_PLAN_AREA_NAMES?.[record?.planning_dominant_plan_no];
+        for(const value of [record?.had_name_en || district, planArea, record?.census_hma_name]){
+            const name=clean(value);
+            if(!name || /^(?:unknown|not available|not assessed|unassigned|other buildings|n\/a|[-—])$/i.test(name)) continue;
+            const key=name.replace(/\s+/g,' ').toLowerCase();
+            if(!seen.has(key)){
+                seen.add(key);
+                names.push(name);
+            }
+        }
+        return names.join(' · ') || 'Location details unavailable';
+    }
+
     function buildReportViewModel(selection,focus=null){
         if(!selection || typeof selection !== 'object') throw new Error('A V2 selection is required to build the report.');
         const activeFocus=focus || selection.initialFocus || {type:'hex',id:selection.hexId || selection.primaryHexId};
@@ -118,7 +184,7 @@
             ? `LAB-ID-${hexId}`
             : activeFocus.label || entity?.label || `${activeFocus.type === 'building' ? 'Building' : 'Lot'} ${activeFocus.id}`;
         const subtitle=activeFocus.type === 'hex'
-            ? 'Place overview · Lenses and supporting evidence'
+            ? placeLocation(record,selection.place?.geography?.hadDistrict)
             : activeFocus.type === 'building'
                 ? 'Property evidence with immediate, neighbourhood and city context'
                 : 'Lot evidence with local analytical context';
@@ -126,6 +192,7 @@
             version:VERSION,entityType:activeFocus.type,focus:Object.freeze({...activeFocus}),entity,
             title,subtitle,origin:selection.origin || 'map',
             hydrationState:selection.hydrationState || (record ? 'loaded' : 'not_loaded'),
+            mobilityContext:buildingMobilityContext(activeFocus),
             hexId,record,climate:selection.climateRecord || null,
             climateState:selection.climateState || (selection.climateRecord ? 'loaded' : 'not_connected'),
             place:selection.place || {},
@@ -203,6 +270,38 @@
         if(!match) return null;
         const value=parseInt(match[1],16);
         return {r:(value>>16)&255,g:(value>>8)&255,b:value&255};
+    }
+
+    function markSignature(container,record){
+        const code=String(record?.signature_code||(!record?.signature_name?'U':'')).toUpperCase();
+        const category=UGS_SIGNATURES[code];
+        if(!container || !category)return;
+        const doc=container.ownerDocument,walker=doc.createTreeWalker(container,4),nodes=[];
+        while(walker.nextNode())nodes.push(walker.currentNode);
+        const {r,g,b}=hexToRgb(category.colour);
+        const linear=v=>v/255<=.04045?v/255/12.92:((v/255+.055)/1.055)**2.4;
+        const light=.2126*linear(r)+.7152*linear(g)+.0722*linear(b);
+        for(const node of nodes){
+            const parent=node.parentElement,value=node.textContent;
+            if(value.trim()!==code && !value.toUpperCase().includes(category.name))continue;
+            if(!parent || parent.closest('svg,option,button,.ugs-category,script,style'))continue;
+            const cell=parent.closest('td,dd'),row=cell?.closest('tr');
+            const field=(row?.cells[0]?.textContent||cell?.previousElementSibling?.textContent||parent.closest('.v2-technical-section p')?.firstElementChild?.textContent||'').trim();
+            const scope=parent.closest('.v2-sheet-id,.v2-sheet-section-title,.signature-callout,.axis-profile h3') ||
+                /^signature[ _](code|name|popup[ _]label)$/i.test(field) ||
+                (/^Urban character and derived conditions/i.test(parent.parentElement?.textContent||'')&&parent.matches('small')) ||
+                /urban signature/i.test(parent.parentElement?.querySelector(':scope > small,:scope > span')?.textContent||'');
+            const isCode=value.trim()===code && scope;
+            const at=isCode?value.indexOf(code):value.toUpperCase().indexOf(category.name);
+            if(at<0 || (!isCode && !category.name.includes(' ') && !scope))continue;
+            const length=isCode?code.length:category.name.length;
+            if(/[a-z0-9_]/i.test(value[at-1]||'')||/[a-z0-9_]/i.test(value[at+length]||''))continue;
+            const badge=doc.createElement('span');
+            badge.className='ugs-category';badge.dataset.signatureCode=code;
+            badge.style.backgroundColor=category.colour;badge.style.color=light>.179?'#000':'#fff';
+            badge.textContent=value.slice(at,at+length);
+            node.replaceWith(value.slice(0,at),badge,value.slice(at+length));
+        }
     }
 
     function signaturePresentation(record){
@@ -444,27 +543,7 @@
             ];
         };
 
-        const polygon=
-            values
-                .map(
-                    (value,index) =>
-                        point(
-                            index,
-                            Math.max(
-                                0,
-                                Math.min(
-                                    1,
-                                    value ?? 0
-                                )
-                            )
-                        )
-                        .map(
-                            coordinate =>
-                                coordinate.toFixed(1)
-                        )
-                        .join(',')
-                )
-                .join(' ');
+        const outline=roundedProfilePath(values.map((value,i)=>point(i,Math.max(0,Math.min(1,value??0)))));
 
         const rings=
             [.25,.5,.75,1]
@@ -505,7 +584,8 @@
                         const [x,y]=
                             point(index,1.27);
 
-                        return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}">${escapeHtml(axis.axis)}</text>`;
+                        const anchor=index===1?'start':index===4?'end':'middle';
+                        return `<text style="text-anchor:${anchor}" x="${x.toFixed(1)}" y="${y.toFixed(1)}">${escapeHtml(axis.axis)}</text>`;
                     }
                 )
                 .join('');
@@ -544,7 +624,7 @@
 
                 <svg
                     class="v2-radar"
-                    viewBox="0 0 180 160"
+                    viewBox="-16 -4 212 164"
                     role="img"
                     aria-label="Five-axis urban profile"
                 >
@@ -553,10 +633,7 @@
                         ${spokes}
                     </g>
 
-                    <polygon
-                        class="v2-radar-value"
-                        points="${polygon}"
-                    ></polygon>
+                    <path class="v2-radar-value" d="${outline}"></path>
 
                     ${labels}
                 </svg>
@@ -581,15 +658,19 @@
     function analysisBars(record){
         const items=[
             ['Development pressure',record.development_pressure_raw_01,'Lens · Diagnostic','Structural conditions combined with recorded development activity.'],
-            ['Renewal potential',record.renewal_observed_base_01,'Lens · Strategic screening','Established, connected and built-out renewal conditions.'],
-            ['Genesis potential',record.genesis_observed_base_01,'Lens · Strategic screening','Capacity and enabling conditions associated with emerging growth.'],
+            ['Renewal potential',record.renewal_observed_base_01,'Lens · Strategic screening','Relative building age, built intensity and baseline accessibility.'],
+            ['Genesis potential',record.genesis_observed_base_01,'Lens · Strategic screening','Lower built intensity and additional access from the planned MTR network.'],
             ['Capacity context',record.capacity_opportunity_mid_01,'Lens · Screening context','Observed form relative to the supported planning-envelope context.']
         ];
-        return `<div class="v2-analysis-intro">Derived interpretations from connected evidence; they are not direct observations or predictions.</div><div class="v2-analysis-bars">${items.map(([label,value,role,description])=>{
+        return `<div class="v2-analysis-intro">Each index answers a different question about the selected area. Read the evidence basis alongside its value.</div><div class="v2-analysis-bars">${items.map(([label,value,role,description])=>{
             const numericValue=numeric(value);
             const width=numericValue===null?0:Math.max(0,Math.min(100,numericValue*100));
             return `<div><span>${escapeHtml(label)}<small>${escapeHtml(role)}</small><em>${escapeHtml(description)}</em></span><i><b style="width:${width}%"></b></i><strong>${escapeHtml(lensBand(numericValue))}<small>${numericValue===null?'':`Index ${Math.round(numericValue*100)} / 100`}</small></strong></div>`;
         }).join('')}</div>`;
+    }
+
+    function relationButton(item,detail,sharePercent=null){
+        return `<button type="button" class="v2-report-relation" data-v2-focus-type="${escapeHtml(item.type)}" data-v2-focus-id="${escapeHtml(item.id)}" data-v2-focus-label="${escapeHtml(item.label)}"><span><strong>${escapeHtml(item.label)}</strong>${detail?`<small>${escapeHtml(detail)}</small>`:''}${sharePercent!==null?`<i><b style="width:${Math.max(1,Math.min(100,sharePercent)).toFixed(1)}%"></b></i>`:''}</span><b aria-hidden="true">›</b></button>`;
     }
 
     function relationList(items,emptyText){
@@ -597,7 +678,7 @@
         return `<div class="v2-report-relations">${items.slice(0,36).map(item=>{
             const share=item.share===null?'':`${Math.max(0,Math.min(100,item.share*100)).toFixed(item.share<0.1?1:0)}%`;
             const detail=[share?`${share} of current area`:null,item.shareRelated===null?null:`${(item.shareRelated*100).toFixed(item.shareRelated<0.1?1:0)}% of related entity`,item.overlapM2===null?null:`${number(item.overlapM2,0)} m² overlap`].filter(Boolean).join(' · ');
-            return `<button type="button" class="v2-report-relation" data-v2-focus-type="${escapeHtml(item.type)}" data-v2-focus-id="${escapeHtml(item.id)}" data-v2-focus-label="${escapeHtml(item.label)}"><span><strong>${escapeHtml(item.label)}</strong>${detail?`<small>${escapeHtml(detail)}</small>`:''}${share?`<i><b style="width:${Math.max(1,Math.min(100,item.share*100)).toFixed(1)}%"></b></i>`:''}</span><b aria-hidden="true">›</b></button>`;
+            return relationButton(item,detail,share ? item.share*100 : null);
         }).join('')}${items.length>36?`<p class="v2-sheet-note">Showing the 36 largest intersections of ${number(items.length,0)}.</p>`:''}</div>`;
     }
 
@@ -748,9 +829,12 @@
         const record=model.record || {};
         const badge=model.entityType === 'hex' ? (record.signature_code || 'PLACE') : model.entityType.toUpperCase();
         const signature=model.entityType==='hex'?signaturePresentation(record):null;
+        const contextLabel = model.entityType !== 'hex' && record.signature_name
+            ? 'Primary area · ' + record.signature_name
+            : record.signature_name || record.had_name_en || '852LAB';
         return `<header class="v2-sheet-masthead${signature?' has-ugs-colour':''}"${signature?` style="${escapeHtml(signature.style)}"`:''}>
-            <div><span>${escapeHtml(eyebrow)}</span><h1>${escapeHtml(model.title)}</h1><p>${escapeHtml(model.subtitle)}</p></div>
-            <div class="v2-sheet-id"><strong>${escapeHtml(badge)}</strong><span>${escapeHtml(record.signature_name || record.had_name_en || 'Urban Genetics Atlas')}</span></div>
+            <div><span>${escapeHtml(eyebrow)}</span><h1>${escapeHtml(model.title)}</h1><p${model.entityType==='hex'?' title="District, outline zoning plan area and Census housing market area, where available."':''}>${escapeHtml(model.subtitle)}</p></div>
+            <div class="v2-sheet-id"><strong>${escapeHtml(badge)}</strong><span>${escapeHtml(contextLabel)}</span></div>
         </header>`;
     }
 
@@ -911,6 +995,7 @@
             ${address?`<p class="v2-sheet-address">${escapeHtml(address)}</p>`:''}
             <p class="v2-sheet-summary">Building-specific evidence is kept separate from the immediate place, neighbourhood and Hong Kong comparison contexts connected to it.</p>
             ${sectionTitle('PROPERTY','Evidence specific to the Building')}${card('Building snapshot',buildingMetrics)}
+            ${buildingMobilityReport(model)}
             ${sectionTitle('IMMEDIATE CONTEXT','Local analytical context')}${card('Primary area context',hexContext,signature?'v2-sheet-card--place-signature':'',signature?.style||'')}
             ${sectionTitle('LENS READING','Local derived conditions')}${card('Lens profiles',lensContext,'v2-sheet-card--lenses')}
             ${sectionTitle('NEIGHBOURHOOD','Census, planning and administrative context')}${card('Neighbourhood evidence',neighbourhoodContext,'v2-sheet-card--demographics')}
@@ -977,7 +1062,13 @@
     }
 
     function relationshipEvidence(model){
-        return `<details class="v2-report-technical v2-report-relationships" open><summary>Buildings and Lots connected to this place</summary><div class="v2-sheet-columns"><div>${card('Connected Buildings',relationList(model.relationships.buildings,'No Building intersection is recorded.'))}</div><div>${card('Connected Lots',relationList(model.relationships.lots,'No Lot intersection is recorded.'))}</div></div>${note('Shares are calculated from polygon intersections with the underlying analytical area. Select any row to reopen the report from that Building or Lot viewpoint.')}</details>`;
+        const emptyBuildings=Number(model.record?.building_intersection_count)>0
+            ? 'The place record reports Building intersections. Their individual records are unavailable here.'
+            : 'No Building intersection is recorded.';
+        const emptyLots=Number(model.record?.lot_intersection_count)>0
+            ? 'The place record reports Lot intersections. Their individual records are unavailable here.'
+            : 'No Lot intersection is recorded.';
+        return `<details class="v2-report-technical v2-report-relationships" open><summary>Connected entities</summary><div class="v2-sheet-columns"><div>${card('Connected Buildings',relationList(model.relationships.buildings,emptyBuildings))}</div><div>${card('Connected Lots',relationList(model.relationships.lots,emptyLots))}</div></div>${note('Shares are calculated from polygon intersections with the underlying analytical area. Select any row to reopen the report from that Building or Lot viewpoint.')}</details>`;
     }
 
     function renderReportHtml(model){
@@ -987,5 +1078,5 @@
         return renderLot(model);
     }
 
-    return Object.freeze({version:VERSION,buildReportViewModel,renderReportHtml,escapeHtml,contextPosition,signaturePresentation,mtrAccessibility});
+    return Object.freeze({roundedProfilePath,heroMetric,categoricalMetric,dominantUsePresentation,climateProfileBar,signedDegrees,relationButton,version:VERSION,placeLocation,buildReportViewModel,renderReportHtml,escapeHtml,contextPosition,markSignature,signaturePresentation,mtrAccessibility});
 });
